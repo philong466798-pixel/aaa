@@ -19,6 +19,8 @@ Trang web tính kết cấu bê tông cốt thép, nền móng, kết cấu thé
 | Bản vẽ | Xem, đo, soát | Mở PDF, DXF, PNG, JPG; xem phần dưới | |
 | Hồ sơ | Tổng hợp, tra bảng | Danh sách cấu kiện, xuất Word, in, sao lưu | |
 
+Mục nào không đạt thì trang liệt kê cách sửa (tăng thép, giảm bước đai, tăng tiết diện, đổi vật liệu…). Mỗi cách đã được tính lại đủ mọi điều kiện trước khi đưa ra và bấm Áp dụng là số liệu đổi theo.
+
 ## Mục Bản vẽ
 
 - Phóng, dời, bật tắt lớp, tìm chữ (gõ không dấu cũng được), đo dài và đo diện tích có bắt điểm. Tỉ lệ tự nhận từ chuỗi kích thước, từ b × h của mặt cắt hoặc dòng "TL 1/…"; chỉnh lại được theo một kích thước đã biết.
@@ -37,10 +39,22 @@ Trang web tính kết cấu bê tông cốt thép, nền móng, kết cấu thé
 - `vendor/pdfjs/`: pdf.js 3.11.174 của Mozilla, giấy phép Apache-2.0
 - `tests/`: kiểm thử bằng lời giải độc lập, chạy `npm test`
 
+## Đối chiếu với tính tay
+
+`npm run doi-chieu` tính lại 16 mục bằng lời giải viết riêng (`tests/doi-chieu-tay.js`, không gọi hàm nào của lõi), rồi in bảng web so với tính tay.
+
+- Mỗi mục so ở số liệu mẫu và hàng chục đến hàng trăm bộ số ngẫu nhiên. Lệch ≤ 2 % là OK, 2–5 % là WARNING, > 5 % là BLOCKED và lệnh thoát với mã 1.
+- Lệnh tự cài lần lượt 24 lỗi nhỏ vào lõi (đổi một hệ số) để chắc rằng nó phát hiện được.
+- Phần cuối đổi từng giả thiết của lõi sang cách tính khác và cho biết web an toàn hơn hay kém hơn bao nhiêu.
+- Chạy vài mục: `npm run doi-chieu -- mong coc`. Ghi ra `tests/doi-chieu.md`: `npm run doi-chieu -- --ghi`.
+- Lệnh này bắt lỗi tính và lỗi lập trình. Nó không bắt được chỗ hiểu sai tiêu chuẩn mà cả hai lời giải cùng mắc; các mục ghi "cần đối chiếu" bên dưới vẫn phải mở tiêu chuẩn ra xem.
+
 ## Giả thiết cần biết
 
 - Cột và vách tính theo mô hình biến dạng phi tuyến; độ lệch tâm ngẫu nhiên của cột xét ở cả hai phương (thiên về an toàn).
 - Rsc của CB500-V lấy 400 MPa.
+- Chọc thủng móng đơn kể toàn bộ mô men chân cột; có thể chọn một nửa. Phần mô men không quá 0,5F/Fb,ult: **cần đối chiếu** với TCVN 5574:2018, 8.1.6.
+- Cọc chịu tải ngang, đầu tự do: M dương khi cùng chiều lật với H.
 - Mô men bản kê 4 cạnh theo phương pháp Marcus, trùng các bảng tra thông dụng. Độ võng bản hai phương là gần đúng.
 - R nền áp dụng cho nhà không tầng hầm.
 - Động đất dùng phương pháp tĩnh lực ngang tương đương, chỉ cho nhà đều đặn theo mặt đứng.

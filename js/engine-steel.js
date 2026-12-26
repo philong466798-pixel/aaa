@@ -102,7 +102,7 @@
     if (lw > 3.2) R.warn('Bụng dầm cần sườn cứng ngang; tải tập trung không có sườn thì kiểm tra thêm ứng suất cục bộ.');
     const EI = E * s.Ix, Lm = L, fm = i.sch === 'ct' ? i.qn * Lm ** 4 / (8 * EI) + i.Pn * 1e3 * Lm ** 3 / (3 * EI) : 5 * i.qn * Lm ** 4 / (384 * EI) + i.Pn * 1e3 * Lm ** 3 / (48 * EI), lim = Lm / i.fu;
     R.h('Độ võng', 'TCVN 2737:2023, Phụ lục về độ võng').f(`${i.sch === 'ct' ? `<i>f</i> = <i>qL</i>⁴/8<i>EI</i> + <i>PL</i>³/3<i>EI</i>` : `<i>f</i> = 5<i>qL</i>⁴/384<i>EI</i> + <i>PL</i>³/48<i>EI</i>`} = <b>${f(fm, 1)} mm</b> ≤ <i>L</i>/${f(i.fu)} = ${f(lim, 1)} mm`); R.check('Độ võng', fm / lim, `${f(fm, 1)} / ${f(lim, 1)} mm`);
-    Object.assign(R.out, { s, sg, ta, fb, fm }); R.sum = [`I${f(i.h)}×${f(i.b)}×${f(i.tw)}×${f(i.tf)}, ${f(s.A * 0.00785, 1)} kg/m`, `σ = ${f(sg, 0)} MPa`, `f = ${f(fm, 1)} mm`]; return R;
+    Object.assign(R.out, { s, sg, ta, fb, fm }); R.sum = [`Tiết diện: I${f(i.h)}×${f(i.b)}×${f(i.tw)}×${f(i.tf)}, ${f(s.A * 0.00785, 1)} kg/m`, `σ = ${f(sg, 0)} MPa`, `f = ${f(fm, 1)} mm`]; return R;
   }
 
   function steelCol(i) {
@@ -130,7 +130,7 @@
     R.h('Ổn định cục bộ', '9.4, Bảng 9, 10, 22, 23').f(`Bụng: ${s_('λ̄', 'w')} = ${f(lw, 2)} ≤ ${f(luw, 2)}; cánh: ${s_('λ̄', 'f')} = ${f(lf, 3)} ≤ ${f(luf, 3)}`); R.check('Ổn định bụng', lw / luw, `${f(lw, 2)} / ${f(luw, 2)}`); R.check('Ổn định cánh', lf / luf, `${f(lf, 3)} / ${f(luf, 3)}`);
     if (lw >= 2.3) R.warn(`Bụng cột có λ̄w ≥ 2,3: đặt sườn ngang, bước 2,5 đến 3 lần hw.`);
     if (c * py <= pe && m >= 1) R.warn('Ổn định ngoài mặt phẳng khống chế: giới hạn độ mảnh bụng cần kiểm tra thêm theo công thức (127) với ứng suất thực tế.');
-    Object.assign(R.out, { s, px, py, pe, c, m, mef, lmx, lmy }); R.sum = [`I${f(i.h)}×${f(i.b)}×${f(i.tw)}×${f(i.tf)}, ${f(s.A * 0.00785, 1)} kg/m`, `λx = ${f(lmx, 0)}, λy = ${f(lmy, 0)}`]; return R;
+    Object.assign(R.out, { s, px, py, pe, c, m, mef, lmx, lmy }); R.sum = [`Tiết diện: I${f(i.h)}×${f(i.b)}×${f(i.tw)}×${f(i.tf)}, ${f(s.A * 0.00785, 1)} kg/m`, `λx = ${f(lmx, 0)}, λy = ${f(lmy, 0)}`]; return R;
   }
 
   /* ---------- Liên kết ---------- */

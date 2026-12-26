@@ -18,7 +18,7 @@
       for (let q = 0; q < 3; q++) { const t = (1 + g[q]) / 2, z = (e + t) * h, s = [1 - 3 * t * t + 2 * t ** 3, h * (t - 2 * t * t + t ** 3), 3 * t * t - 2 * t ** 3, h * (t ** 3 - t * t)], c = ks(z) * w[q] * h / 2; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) m[a][b] += c * s[a] * s[b]; }
       for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) add(2 * e + a, 2 * e + b, m[a][b]);
     }
-    F[0] = H; if (fixed) K[1][0] += 1e12 * EI; else F[1] = M;
+    F[0] = H; if (fixed) K[1][0] += 1e12 * EI; else F[1] = -M; // M dương cùng chiều với H đặt cao hơn mặt đất: làm tăng chuyển vị
     for (let a = 0; a < N; a++) for (let q = 1; q < 4 && a + q < N; q++) { const r = K[a][q] / K[a][0]; if (!r) continue; for (let j = q; j < 4 && a + j < N; j++) K[a + q][j - q] -= r * K[a][j]; F[a + q] -= r * F[a]; }
     const x = new Float64Array(N); for (let a = N - 1; a >= 0; a--) { let s = F[a]; for (let j = 1; j < 4 && a + j < N; j++) s -= K[a][j] * x[a + j]; x[a] = s / K[a][0]; }
     // nội lực: cân bằng từ đỉnh xuống bằng lực đầu phần tử

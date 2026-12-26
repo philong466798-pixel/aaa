@@ -27,7 +27,7 @@
     s += lab((i.h - y1) * k, `${i.n1}Ø${i.d1}`); if (i.n2) s += text(lx, cy((i.h - y2) * k) + (top ? 14 : -6), `${i.n2}Ø${i.d2}`, 'start');
     s += lab(o.a2 * k, `${i.n3}Ø${i.d3}`) + text(lx, y0 + h / 2 + 4, `Ø${i.dsw}a${f(i.s)}`, 'start') + text(lx, y0 + h / 2 + 24, `x = ${f(o.x, 0)}`, 'start', 'class="m"');
     s += dimV(y0, y0 + h, Math.min(x0, cx - bF / 2) - 16, f(i.h)) + dimH(x0, x0 + b, y0 + h + 26, f(i.b)); if (hF) s += top ? '' : dimH(cx - bF / 2, cx + bF / 2, y0 - 14, f(bf));
-    return svg(W, Hh, s, 'Tiết diện dầm, phần vàng là vùng bê tông chịu nén');
+    return svg(W, Hh, s, 'Tiết diện dầm, phần màu cam là vùng bê tông chịu nén');
   }
 
   function column(i, R) {
@@ -151,7 +151,7 @@
     const o = R.out, k = 560 / i.lw, t = Math.max(34, i.tw * k), kt = t / i.tw, x0 = 40, y0 = 50, W = i.lw * k; let s = rect(x0, y0, W, t, C) + rect(x0, y0, i.lc * k, t, Z) + rect(x0 + W - i.lc * k, y0, i.lc * k, t, Z);
     const c = i.c * kt; s += rect(x0 + 4, y0 + c, W - 8, t - 2 * c, 'none', K, 1.8, 3); for (const p of o.bars) s += dot(x0 + W / 2 + p.y * k, y0 + t / 2 - p.x * kt, Math.max(2.4, p.d * k / 2));
     s += dimH(x0, x0 + W, y0 + t + 52, `lw = ${f(i.lw)}`) + dimH(x0, x0 + i.lc * k, y0 + t + 26, `lc = ${f(i.lc)}`) + dimV(y0, y0 + t, x0 - 14, f(i.tw)) + text(x0 + W / 2, y0 - 14, `Biên ${o.bars.filter(b => b.d === i.db && Math.abs(b.y) > i.lw / 2 - i.lc).length / 2}Ø${i.db}, bụng 2 lớp Ø${i.dv}a${f(i.sv)}, ngang Ø${i.dh}a${f(i.sh)}`);
-    return svg(640, y0 + t + 64, s, 'Mặt cắt ngang vách, phần vàng là vùng biên') + (o.curve ? curveN(o, k => o.res[k].util > 1) : '');
+    return svg(640, y0 + t + 64, s, 'Mặt cắt ngang vách, phần màu cam là vùng biên') + (o.curve ? curveN(o, k => o.res[k].util > 1) : '');
   }
   function isec(i, R) {
     const k = 250 / Math.max(i.h, i.b), h = i.h * k, b = i.b * k, tf = Math.max(2, i.tf * k), tw = Math.max(2, i.tw * k), cx = 190, y0 = 30, s = `<path d="M${cx - b / 2} ${y0}h${b}v${tf}h${-(b - tw) / 2}v${h - 2 * tf}h${(b - tw) / 2}v${tf}h${-b}v${-tf}h${(b - tw) / 2}v${-(h - 2 * tf)}h${-(b - tw) / 2}z" fill="var(--conc2)" stroke="var(--ink)" stroke-width="2"/>`;
@@ -190,5 +190,16 @@
     for (const r of o.st) { const L = r.F / m * 120; s += line(200, y(r.z), 290, y(r.z), .8) + line(194 - L, y(r.z), 190, y(r.z), 3.2) + `<path d="M198 ${y(r.z)}l-9 -5v10z" fill="var(--ink)"/>`; if ((o.st.length - r.j) % step === 0) s += text(188 - L, y(r.z) + 4, f(r.F, 0), 'end') + text(298, y(r.z) + 4, `+${f(r.z)}`, 'start', 'class="m"'); }
     return svg(360, 295, g, 'Phổ thiết kế') + svg(390, 295, s + text(200, 290, `Fb = ${f(o.Fb, 0)} kN`, 'start'), 'Lực động đất theo tầng, kN');
   }
-  window.DRAW = { beam, column, slab, footing, pile, cont, wind, anchorage, wall, isec, joint, lateral, settle, seismic, esc };
+  // Khung ba nhịp trên móng cọc, minh hoạ cho hồ sơ trống và chỗ thả bản vẽ
+  function frame() {
+    const X = [90, 210, 300, 420], Y = [60, 116, 172, 228], g = 290, w = (a, b, c, d, q) => `<rect x="${a}" y="${b}" width="${c}" height="${d}" fill="${q}"/>`, l = (d, q = '#fff', t = 1.5, x = '') => `<path d="${d}" fill="none" stroke="${q}" stroke-width="${t}" ${x}/>`, B = '#6f8ff5', D = '#3a61e4'; let s = '';
+    s += w(0, g, 560, 110, '#0f2d9e') + l(`M0 ${g}H560`, '#fff', 2); for (let x = 6; x < 560; x += 16) s += l(`M${x} ${g + 9}l7 -9`, '#8fa8ff', 1);
+    for (const x of X) { for (const q of [-13, 6]) s += w(x + q, g + 38, 8, 72, B); s += w(x - 22, g + 18, 44, 20, '#c9d5ff') + w(x - 7, Y[0], 14, g + 18 - Y[0], B) + w(x - 7, Y[0], 5, g + 18 - Y[0], '#a9bcff'); }
+    for (const y of Y) s += w(X[0] - 24, y, X[3] - X[0] + 48, 7, '#fff') + X.slice(1).map((x, k) => w(X[k] + 7, y + 7, x - X[k] - 14, 9, D)).join('');
+    s += X.slice(1).map((x, k) => { const a = X[k] + 7, b = x - 7, h = (b - a) * 0.3; return `<path d="M${a} ${Y[2] + 16}v${-h * 0.45}Q${(a + b) / 2} ${Y[2] + 16 + h * 1.75} ${b} ${Y[2] + 16 - h * 0.45}v${h * 0.45}z" fill="#ff7a4dcc" stroke="#ffb79c" stroke-width="1.5"/>`; }).join('');
+    const d = 496; s += l(`M${d} ${Y[0]}V${g}`, '#cdd8ff', 1) + [...Y, g].map(y => l(`M${d - 6} ${y + 5}l12 -10`, '#fff', 1.5) + l(`M${X[3] + 32} ${y}H${d + 8}`, '#cdd8ff66', 1)).join('') + ['3300', '3300', '3300', '3900'].map((t, k) => `<text transform="translate(${d - 8} ${([...Y, g][k] + [...Y, g][k + 1]) / 2}) rotate(-90)" text-anchor="middle">${t}</text>`).join('');
+    s += X.map((x, k) => l(`M${x} 38V${Y[0] - 4}`, '#cdd8ff', 1, 'stroke-dasharray="8 3 2 3"') + `<circle cx="${x}" cy="24" r="14" fill="none" stroke="#fff" stroke-width="1.5"/>` + text(x, 29, 'ABCD'[k])).join('');
+    return `<svg viewBox="0 0 560 400" aria-hidden="true">${s}</svg>`;
+  }
+  window.DRAW = { frame, beam, column, slab, footing, pile, cont, wind, anchorage, wall, isec, joint, lateral, settle, seismic, esc };
 })();

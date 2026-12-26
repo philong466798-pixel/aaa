@@ -3,23 +3,25 @@
 <head>
 <meta charset="utf-8">
 <title>Tính kết cấu TCVN</title>
-<meta name="claude:search" content="Bảng tính kết cấu theo tiêu chuẩn Việt Nam: dầm, cột, sàn, vách, móng đơn, móng cọc, lún, cọc chịu tải ngang, dầm cột thép, liên kết, gió, động đất, tổ hợp nội lực. Nạp bản vẽ PDF, DXF, DWG để đo, nhận dạng cấu kiện và soát cốt thép; xuất thuyết minh Word. Structural engineering calculator to TCVN with drawing checker, yellow and black layout.">
+<meta name="claude:search" content="Bảng tính kết cấu theo tiêu chuẩn Việt Nam: dầm, cột, sàn, vách, móng đơn, móng cọc, lún, cọc chịu tải ngang, dầm cột thép, liên kết, gió, động đất, tổ hợp nội lực. Nạp bản vẽ PDF, DXF, ảnh để đo, nhận dạng cấu kiện và soát cốt thép; xuất thuyết minh Word. Structural engineering calculator to TCVN with drawing checker, white page with blueprint-blue sidebar and result sheet.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header>
-  <div class="wrap top">
+  <div class="top">
+    <svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#fff"/><rect x="9" y="5" width="16" height="6" fill="#ff7a4d"/><rect x="9" y="11" width="16" height="18" fill="#c9d5ff"/><rect x="12" y="8" width="10" height="18" rx="1.5" fill="none" stroke="#1840cf" stroke-width="2"/><g fill="#0f2d9e"><circle cx="14.4" cy="23.6" r="1.7"/><circle cx="19.6" cy="23.6" r="1.7"/><circle cx="14.4" cy="10.4" r="1.4"/><circle cx="19.6" cy="10.4" r="1.4"/></g></svg>
     <h1>Tính kết cấu TCVN</h1>
-    <p>Bê tông cốt thép, nền móng, kết cấu thép, tải trọng và soát bản vẽ. Kết quả cập nhật ngay khi nhập, kèm thuyết minh từng bước.</p>
   </div>
-  <nav class="wrap scroll" id="nav" aria-label="Nhóm công việc"></nav>
+  <nav id="side" aria-label="Tất cả mục tính"></nav>
+  <nav class="tabs1 scroll" id="nav" aria-label="Nhóm công việc"></nav>
+  <nav class="tabs2 scroll" id="sub" aria-label="Mục tính"></nav>
 </header>
-<nav class="wrap scroll" id="sub" aria-label="Mục tính"></nav>
-<main class="wrap" id="main"></main>
+<main id="main"></main>
 <footer>
-  <div class="wrap">
+  <div>
     <p>Công cụ hỗ trợ tính toán. Kỹ sư chủ trì kiểm tra số liệu, đối chiếu tiêu chuẩn bản chính thức và chịu trách nhiệm với hồ sơ.</p>
     <p>TCVN 5574:2018 (bê tông cốt thép), TCVN 2737:2023 (tải trọng), TCVN 9362:2012 (nền), TCVN 10304:2014 và 2025 (móng cọc), TCVN 9386 (động đất), TCVN 5575:2024 (kết cấu thép). Bản vẽ nạp vào chỉ đọc trên máy của bạn, không gửi đi đâu.</p>
   </div>

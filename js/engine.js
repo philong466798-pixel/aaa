@@ -534,12 +534,12 @@
     const x = lc + h0, y = bc + h0;
     if (x < l && y < b) {
       const u = 2 * (x + y), Fp = N - p0 * x * y, Fu = Rbt * u * h0;
-      const wx = x * x / 3 + x * y, wy = y * y / 3 + x * y;
+      const mp = i.mp ?? 1, wx = x * x / 3 + x * y, wy = y * y / 3 + x * y;
       const red = (I) => 1 - I; // phần mô men do phản lực trong tháp thủng cân bằng
-      const Mx = n * Math.abs(i.Ml) / 2 * red(y * x ** 3 / (b * l ** 3)), My = n * Math.abs(i.Mb) / 2 * red(x * y ** 3 / (l * b ** 3));
+      const Mx = mp * n * Math.abs(i.Ml) * red(y * x ** 3 / (b * l ** 3)), My = mp * n * Math.abs(i.Mb) * red(x * y ** 3 / (l * b ** 3));
       const rF = Fp / Fu, rM = Math.min(Mx / (Rbt * wx * h0) + My / (Rbt * wy * h0), 0.5 * rF);
       R.f(`Chu vi <i>u</i> = 2(${f(x, 3)} + ${f(y, 3)}) = ${f(u, 3)} m; <i>F</i> = ${f(Fp, 1)} kN; ${s_('F', 'b,ult')} = ${s_('R', 'bt')}<i>u</i>${s_('h', '0')} = ${f(Fu, 1)} kN`)
-        .f(`Phần mô men (lấy 1/2 mô men chân cột, không quá 0,5<i>F</i>/${s_('F', 'b,ult')}) = ${f(rM, 3)}`)
+        .f(`Phần mô men (kể ${mp === 1 ? 'toàn bộ' : f(mp) + ' lần'} mô men chân cột, không quá 0,5<i>F</i>/${s_('F', 'b,ult')}) = ${f(rM, 3)}`)
         .f(`${f(rF, 3)} + ${f(rM, 3)} = <b>${f(rF + rM, 3)}</b> ≤ 1`);
       R.check('Chọc thủng', rF + rM, `F = ${f(Fp, 0)} / ${f(Fu, 0)} kN + mô men`);
     } else { R.n('Tháp chọc thủng trùm ra ngoài đáy móng: không xảy ra chọc thủng.'); R.check('Chọc thủng', 0, 'tháp thủng trùm đáy móng'); }
@@ -825,7 +825,7 @@
       lapT: Math.max(at * L0 * k, 0.4 * at * L0, 20 * d, 250), lapC: Math.max(ac * L0c * k, 0.4 * ac * L0c, 20 * d, 250), at, ac };
   }
   function anchorage(i) {
-    const R = new Report(), r = anchor({ d: i.d, conc: i.conc, steel: i.steel, k: i.k, pct: i.pct }), up = x => Math.ceil(x / 10) * 10;
+    const R = new Report(), r = anchor({ d: i.d, conc: i.conc, steel: i.steel, k: i.k, pct: i.pct }), up = x => Math.ceil(x / 10 - 1e-9) * 10;
     const c = CONC[i.conc], st = STEEL[i.steel];
     R.h('Chiều dài neo cơ sở', 'TCVN 5574:2018, 10.3.5')
       .f(`${s_('R', 'bond')} = ${s_('η', '1')}${s_('η', '2')}${s_('R', 'bt')} = ${st.plain ? '1,5' : '2,5'} × ${i.d <= 32 ? 1 : '0,9'} × ${f(c.Rbt)} = ${f(r.Rbond, 3)} MPa`)
