@@ -256,25 +256,24 @@
     const svgs = m.draw && Object.keys(R.out).length ? (m.draw(i, R).match(/<svg[\s\S]*?<\/svg>/g) || []).map(flat) : [];
     return { R, svgs, h: name ? `${name}: ${m.h.toLowerCase()}` : m.h, pre: `<p><b>Số liệu.</b> ${inputs(m, s).map(esc).join('; ')}.</p>`, post: `${steps(R)}${ck ? '<h4>Kiểm tra</h4>' + ck : ''}${R.info ? '' : `<p><b>Kết luận: ${R.ok ? 'Đạt' : 'Không đạt'}, hệ số sử dụng lớn nhất ${pct(R.ratio)}.</b></p>`}${R.warns.map(w => `<p class="note">Lưu ý: ${w}</p>`).join('')}` };
   }
-  const DOCCSS = 'body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.35}h1{font-size:17pt;text-align:center}h2{font-size:14pt;margin:18pt 0 6pt}h4{font-size:12pt;margin:10pt 0 3pt}h4 span{font-weight:400;font-style:italic;margin-left:8pt}p{margin:2pt 0}.note{font-size:11pt;font-style:italic}table{border-collapse:collapse}td,th{border:0.75pt solid #555;padding:3pt 6pt;font-size:11pt;text-align:left}';
   const cover = () => `<h1>THUYẾT MINH TÍNH TOÁN KẾT CẤU</h1><table class="r">${PRJ.map(([k, l]) => `<tr><td>${l}</td><td>${esc(S.prj[k] || '')}</td></tr>`).join('')}<tr><td>Ngày lập</td><td>${new Date().toLocaleDateString('vi-VN')}</td></tr></table>`;
   async function png(svg) {
     const [, w, h] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), z = 2.2, im = new Image();
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" width="${w * z}" height="${h * z}"`).replace('>', '><style>text{font:500 13px Arial,sans-serif;fill:#17150f}.m{fill:#5d5a51}</style>'));
     await im.decode(); const c = document.createElement('canvas'); c.width = w * z; c.height = h * z; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); return { b: c.toDataURL('image/png').split(',')[1], w: Math.min(+w, 620), h: h * Math.min(1, 620 / w) };
   }
-  // Tệp Word dạng MHTML: ảnh nằm trong tệp, mở được bằng Word
-  async function mht(parts, title) {
-    const imgs = []; let b = title;
-    for (const p of parts) { b += `<h2>${esc(p.h)}</h2>${p.pre}`; for (const v of p.svgs) { try { const q = await png(v); imgs.push(q.b); b += `<p><img src="img${imgs.length}.png" width="${Math.round(q.w)}" height="${Math.round(q.h)}"></p>`; } catch (e) { console.warn(e); } } b += p.post; }
-    const B = '----=_KC', b64 = t => { const u = new TextEncoder().encode(t); let s = ''; for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode(...u.subarray(k, k + 8192)); return btoa(s); }, wrap = t => t.replace(/(.{76})/g, '$1\r\n');
-    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Thuyết minh</title><style>@page{size:21cm 29.7cm;margin:2cm 2cm 2cm 2.5cm}${DOCCSS}</style></head><body>${b}</body></html>`;
-    return [`MIME-Version: 1.0`, `Content-Type: multipart/related; boundary="${B}"; type="text/html"`, '', `--${B}`, 'Content-Type: text/html; charset="utf-8"', 'Content-Transfer-Encoding: base64', 'Content-Location: file:///C:/kc/doc.htm', '', wrap(b64(html)), ...imgs.flatMap((q, k) => ['', `--${B}`, 'Content-Type: image/png', 'Content-Transfer-Encoding: base64', `Content-Location: file:///C:/kc/img${k + 1}.png`, '', wrap(q)]), '', `--${B}--`, ''].join('\r\n');
+  // Tệp Word: thuyết minh kèm hình vẽ
+  async function docx(parts, title) {
+    const imgs = {}; let b = title;
+    for (const p of parts) { b += `<h2>${esc(p.h)}</h2>${p.pre}`; for (const v of p.svgs) { try { const q = await png(v), k = `img${Object.keys(imgs).length + 1}.png`; imgs[k] = Uint8Array.from(atob(q.b), c => c.charCodeAt(0)); b += `<p><img src="${k}" width="${Math.round(q.w)}" height="${Math.round(q.h)}"></p>`; } catch (e) { console.warn(e); } } b += p.post; }
+    return window.DOCX.make(b, imgs);
   }
+  const DOCT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   async function saveFile(name, data, type) {
     try {
       const d = window.claude?.use ? await window.claude.use('downloads') : null;
       if (d) { await d.save({ filename: name, data }); return toast(`Đã tạo ${name}`); }
+      if (window.claude?.use) return toast('Khung xem này không cho tải tệp. Hãy dùng nút Chép');
     } catch (e) { console.warn(e); return toast('Tệp chưa được lưu'); }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(`Đã tải ${name}`);
   }
@@ -305,8 +304,8 @@
       copy(T, `<h2>${cur.h}</h2><p>${printIn()}</p>${steps(R)}<h3>Kiểm tra</h3><p>${ck.map(esc).join('<br>')}</p><p><b>${v}</b></p>${R.warns.map(w => `<p>Lưu ý: ${w}</p>`).join('')}`);
     },
     print() { print(); },
-    async word() { const p = part(cur, S.v[cur.id], $('#mname')?.value.trim()); if (p) await saveFile(slug($('#mname')?.value.trim() || cur.t) + '.doc', await mht([p], S.prj.ten ? cover() : ''), 'application/msword'); },
-    async wordall() { await saveFile(slug(S.prj.ten || 'thuyet-minh') + '.doc', await mht(allParts(), cover()), 'application/msword'); },
+    async word() { const p = part(cur, S.v[cur.id], $('#mname')?.value.trim()); if (p) await saveFile(slug($('#mname')?.value.trim() || cur.t) + '.docx', await docx([p], S.prj.ten ? cover() : ''), DOCT); },
+    async wordall() { await saveFile(slug(S.prj.ten || 'thuyet-minh') + '.docx', await docx(allParts(), cover()), DOCT); },
     printall() { const d = document.createElement('div'); d.id = 'pall'; d.innerHTML = cover() + allParts().map(p => `<h2>${esc(p.h)}</h2>${p.pre}<div class="draw">${p.svgs.join('')}</div>${p.post}`).join(''); document.body.append(d); document.body.classList.add('pall'); const end = () => { d.remove(); document.body.classList.remove('pall'); removeEventListener('afterprint', end); }; addEventListener('afterprint', end); print(); },
     backup() { return saveFile(slug(S.prj.ten || 'ket-cau') + '.json', JSON.stringify({ app: LS, ...S }), 'application/json'); },
     fit() {
@@ -378,7 +377,7 @@
   });
   // Cầu nối cho mục Bản vẽ
   const API = {
-    toast, esc, num, copy, tbl, word: async (name, html) => saveFile(slug(name) + '.doc', await mht([], html), 'application/msword'),
+    toast, esc, num, copy, tbl, word: async (name, html) => saveFile(slug(name) + '.docx', await docx([], html), DOCT),
     fields: () => MODS.filter(m => m.g).map(m => ({ id: m.id, t: m.t, fs: m.g.flatMap(g => g[1]).filter(x => !x.op && !x.table && !x.area && (x.u === 'mm' || x.u === 'm')) })).filter(m => m.fs.length),
     set(id, v, go, msg) { const o = structuredClone(S.v[id]); Object.assign(S.v[id], v); save(); if (go) location.hash = id; toast(msg || 'Đã đưa số liệu sang mục tính', () => { S.v[id] = o; }); },
     run(id, v) { const m = MODS.find(q => q.id === id), s = { ...defs(m), ...v }, { i, bad } = read(m, s); return bad.length ? { bad, s } : { R: m.calc(i), i, s }; }

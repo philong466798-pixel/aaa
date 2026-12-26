@@ -32,7 +32,7 @@ Trang web tính kết cấu bê tông cốt thép, nền móng, kết cấu thé
 
 - `js/engine*.js`: lõi tính toán, không phụ thuộc giao diện
 - `js/dxf.js`, `js/pdfgeom.js`, `js/detect.js`: đọc DXF, lấy nét và chữ từ PDF, nhận dạng và soát
-- `js/viewer.js`: khung xem bản vẽ; `js/draw.js`: hình SVG; `js/app.js`: ô nhập, thuyết minh, lưu trữ
+- `js/viewer.js`: khung xem bản vẽ; `js/draw.js`: hình SVG; `js/app.js`: ô nhập, thuyết minh, lưu trữ; `js/docx.js`: tạo tệp Word
 - `js/data-ag.js`: gia tốc nền theo địa danh
 - `vendor/pdfjs/`: pdf.js 3.11.174 của Mozilla, giấy phép Apache-2.0
 - `tests/`: kiểm thử bằng lời giải độc lập, chạy `npm test`
