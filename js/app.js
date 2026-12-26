@@ -200,7 +200,7 @@
   const steps = R => R.steps.map(s => s.k === 'h' ? `<h4>${s.t}<span>${s.ref || ''}</span></h4>` : `<p class="${s.k === 'f' ? 'f' : 'note'}">${s.t}</p>`).join('');
   const inputs = (m = cur, s = S.v[m.id]) => vis(m, s).flatMap(([t, fs]) => fs.map(x => {
     const v = s[x.id];
-    return x.table ? `${t}: ${v.map(r => r.map((c, j) => Array.isArray(x.cols[j][2]) ? x.cols[j][2].find(o => o[0] === c)[1] : c).join(' | ')).join('; ')}` : x.area ? `Tổ hợp: ${v.trim().split('\n').join('; ')}` : `${x.l}: ${x.op ? ops(x, s).find(o => o[0] === String(v))?.[1] ?? v : v} ${x.u || ''}`;
+    return x.table ? `${t}: ${v.map(r => r.map((c, j) => Array.isArray(x.cols[j][2]) ? x.cols[j][2].find(o => o[0] === c)[1] : c).join(' | ')).join('; ')}` : x.area ? `Tổ hợp: ${v.trim().split('\n').join('; ')}` : `${x.l}: ${x.op ? ops(x, s).find(o => o[0] === String(v))?.[1] ?? v : v}${x.u ? ' ' + x.u : ''}`;
   }));
   const printIn = () => inputs().map(esc).join('<br>');
   const tbl = (h, rows, cls = () => '') => `<div class="scroll"><table class="res"><thead><tr>${h.map((x, j) => `<th${j ? '' : ' class="l"'}>${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r, k) => `<tr ${cls(k)}>${r.map((c, j) => `<td${j ? '' : ' class="l"'}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
