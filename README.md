@@ -23,7 +23,7 @@ Trang web tính kết cấu bê tông cốt thép, nền móng, kết cấu thé
 
 - Phóng, dời, bật tắt lớp, tìm chữ (gõ không dấu cũng được), đo dài và đo diện tích có bắt điểm. Tỉ lệ tự nhận từ chuỗi kích thước, từ b × h của mặt cắt hoặc dòng "TL 1/…"; chỉnh lại được theo một kích thước đã biết.
 - Nhận tiết diện dầm, cột từ mặt cắt (b, h, thép trên, thép dưới, đai), tính ngay khả năng chịu lực và cấu tạo, đưa số liệu sang mục tính.
-- Soát ghi chú: cường độ vật liệu so với TCVN, tiêu chuẩn cũ, chuỗi kích thước cộng sai, nhịp trục lệch giữa các tờ, thép mặt cắt lệch mặt đứng, bảng thống kê thép (chiều dài, trọng lượng), tỉ lệ ghi sai. Xuất biên bản Word.
+- Soát ghi chú: cường độ vật liệu so với TCVN, tiêu chuẩn cũ, chuỗi kích thước cộng sai, nhịp trục lệch giữa các tờ, tên trục lặp, chiều cao tầng lệch cao độ, nhãn tầng lệch giữa các tờ, thép mặt cắt lệch mặt đứng, bảng thống kê thép (chiều dài, trọng lượng), tỉ lệ ghi sai. Xuất biên bản Word.
 - Chữ mã VNI và TCVN3 (.Vn) được chuyển sang Unicode.
 - Chưa đọc thẳng DWG: lưu sang DXF bằng lệnh SAVEAS. PDF có chữ đã chuyển thành nét hoặc bản quét thì chỉ xem và đo được.
 - Phần nhận dạng có thể sót hoặc nhầm, người soát phải xem lại từng mục.
