@@ -23,3 +23,10 @@ test('Nhận dạng tiết diện dầm và cột trên bản vẽ mẫu', () =>
 });
 test('Soát ghi chú: tìm đủ 5 lỗi cài sẵn, không báo thừa', () => { const m = R.notes.map(n => n.msg); assert.equal(m.length, 5, m.join('\n')); for (const k of [/Rbt của B25 ghi 1,2/, /2737:1995/, /D2 ghi nhiều/, /18200/, /Thống kê thép số 3.*Ø10/]) assert.ok(m.some(x => k.test(x)), String(k)); });
 test('Soát giữa các tờ', () => { const x = D.cross([{ page: 1, r: { axes: [{ n: 'A–B', v: 8000 }], mats: [], names: [] } }, { page: 2, r: { axes: [{ n: 'A–B', v: 8500 }], mats: [], names: [{ name: 'D1', b: 200, h: 400 }] } }, { page: 3, r: { axes: [], mats: [], names: [{ name: 'D1', b: 200, h: 500 }] } }]); assert.equal(x.length, 2); });
+
+test('Soát tên trục, chiều cao tầng và nhãn tầng', () => {
+  const t = (s, x, y, rot = 0, h = 10) => ({ s, x, y, h, w: s.length * h * 0.6, rot, font: 'a' });
+  const khung = (T, cao) => [t('A', 0, 0), t('B', 800, 0), t('C', 1100, 0), t('A', 1900, 0), t('8000', 380, 40), t('3000', 930, 40), t('8000', 1480, 40), t('+22.000', 2200, 200), t('+25.600', 2200, 560), t('+28.900', 2200, 920), t('3600', 2150, 370, Math.PI / 2), t(cao, 2150, 730, Math.PI / 2), ...T.map((n, k) => t('T' + n, -100, 190 + 360 * k))];
+  const a = D.scan(khung([6, 7, 8], '3600')), b = D.scan(khung([7, 8, 9], '3300')), m = a.notes.map(n => n.msg); assert.equal(m.length, 2, m.join('\n')); assert.match(m.join('|'), /trục "A" ở vị trí 4 phải là "D"/); assert.match(m.join('|'), /Kích thước đứng ghi 3.600 mm.*chênh 3.300 mm/); assert.equal(b.notes.length, 1);
+  assert.deepEqual(a.axes.map(e => e.n), ['A–B', 'B–C', 'C–D']); const x = D.cross([{ page: 5, r: a }, { page: 12, r: b }]); assert.equal(x.length, 1); assert.match(x[0].msg, /tầng 7 = \+22,000 \(tờ 12\) và \+25,600 \(tờ 5\); tầng 8/);
+});
