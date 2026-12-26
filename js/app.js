@@ -1,16 +1,23 @@
 /* Giao diện: khai báo ô nhập cho từng mục, tính lại khi nhập, lưu trên máy người dùng */
 (function () {
   'use strict';
-  const { fmt: f, area } = KC, esc = DRAW.esc, $ = (s, r = document) => r.querySelector(s), LS = 'ketcau-tcvn-v1';
+  const { fmt: f, area } = KC, esc = DRAW.esc, AGR = window.KC_AG || [], $ = (s, r = document) => r.querySelector(s), LS = 'ketcau-tcvn-v1';
   const CO = Object.keys(KC.CONC), ST = Object.keys(KC.STEEL), DB = [6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36];
   // n: số; mặc định phải > 0; z: cho phép 0; s: cho phép âm; int: số nguyên; max/min
   const n = (id, l, d, u = '', o = {}) => ({ id, l, d: String(d), u, ...o });
-  const sel = (id, l, d, op, o = {}) => ({ id, l, d: String(d), op: op.map(x => Array.isArray(x) ? x : [String(x), String(x)]), ...o });
+  const sel = (id, l, d, op, o = {}) => ({ id, l, d: String(d), op: typeof op === 'function' ? op : op.map(x => Array.isArray(x) ? x : [String(x), String(x)]), ...o });
   const dia = (id, l, d) => sel(id, l, d, DB.map(x => [String(x), 'Ø' + x]), { num: 1 });
   const conc = sel('conc', 'Bê tông', 'B25', CO), steel = (id = 'steel', l = 'Thép dọc', d = 'CB400-V') => sel(id, l, d, ST);
   const gb = sel('gb', 'Hệ số γb1', '1', [['1', '1,0 ngắn hạn'], ['0.9', '0,9 dài hạn']], { num: 1 });
   const RH = sel('rh', 'Độ ẩm môi trường', '1', [['0', 'Trên 75 %'], ['1', '40 đến 75 %'], ['2', 'Dưới 40 %']], { num: 1 });
   const END = [['pin', 'Gối tựa'], ['fix', 'Ngàm'], ['free', 'Tự do (công xôn)']];
+
+  const GR = Object.keys(KC.GRADE), man = s => s.prof === 'man', isMan = s => s.grade === 'man';
+  const secI = (d) => ['Tiết diện chữ I', [sel('prof', 'Thép hình (h×b×tw×tf)', d, [['man', 'Tổ hợp hàn, nhập tay'], ...Object.keys(KC.PROF).map(k => [k, 'H ' + k.replace(/x/g, '×').replace('.', ',')])], { w: 1 }), ...[['h', 'Chiều cao h', 400], ['b', 'Bề rộng cánh b', 200], ['tw', 'Dày bụng tw', 8], ['tf', 'Dày cánh tf', 13]].map(([a, b, c]) => n(a, b, c, 'mm', { if: man }))]];
+  const steelMat = ['Vật liệu', [sel('grade', 'Mác thép', 'SS400', [...GR, ['man', 'Nhập tay']]), n('gM', 'Hệ số vật liệu γm', 1.05), n('Ryn', 'Giới hạn chảy Ryn', 235, 'MPa', { if: isMan }), n('Run', 'Giới hạn bền Run', 370, 'MPa', { if: isMan }), n('gc', 'Hệ số điều kiện làm việc γc', 1), sel('make', 'Loại tiết diện', 'r', [['r', 'Cán nóng'], ['w', 'Tổ hợp hàn']], { if: man })]];
+  const PG = [['name', 'Lớp', 'txt'], ['t', 'Dày, m']];
+  // nhóm mục cho thanh điều hướng
+  const GROUP = [['Bê tông', ['dam', 'cot', 'san', 'vach', 'noi-luc', 'neo-noi']], ['Nền móng', ['mong', 'coc', 'lun-coc', 'coc-ngang']], ['Kết cấu thép', ['dam-thep', 'cot-thep', 'lien-ket']], ['Tải trọng', ['gio', 'dong-dat', 'to-hop']], ['Bản vẽ', ['ban-ve']], ['Hồ sơ', ['tong-hop', 'tra-bang']]];
 
   const MODS = [
     { id: 'dam', t: 'Dầm', h: 'Dầm bê tông cốt thép', lead: 'Uốn, cắt, vết nứt và độ võng tại một tiết diện. TCVN 5574:2018.', calc: KC.beam, draw: DRAW.beam, g: [
@@ -25,10 +32,10 @@
         n('L', 'Nhịp L', 5.4, 'm', { if: s => s.sls === 'yes' }), sel('sch', 'Sơ đồ', 'pf', Object.entries(KC.SCHEME).map(([k, v]) => [k, v.t]), { if: s => s.sls === 'yes' }), { ...RH, if: s => s.sls === 'yes' },
         sel('defl', 'Võng kiểm tra với', 'total', [['total', 'Tải toàn phần'], ['long', 'Tải dài hạn']], { if: s => s.sls === 'yes' })]]] },
     { id: 'cot', t: 'Cột', h: 'Cột nén lệch tâm xiên', lead: 'Nhiều tổ hợp N, Mx, My cùng lúc, có uốn dọc. TCVN 5574:2018.', calc: KC.column, draw: DRAW.column, g: [
-      ['Tiết diện', [n('b', 'Cạnh b (theo x)', 300, 'mm'), n('h', 'Cạnh h (theo y)', 500, 'mm'), n('L', 'Chiều dài cột', 3.6, 'm'), n('c', 'Lớp bảo vệ đến mép đai', 20, 'mm'),
+      ['Tiết diện', [sel('sec', 'Hình dạng', 'R', [['R', 'Chữ nhật'], ['C', 'Tròn']], { w: 1 }), n('b', 'Cạnh b (theo x), đường kính', 300, 'mm'), n('h', 'Cạnh h (theo y)', 500, 'mm', { if: s => s.sec !== 'C' }), n('L', 'Chiều dài cột', 3.6, 'm'), n('c', 'Lớp bảo vệ đến mép đai', 20, 'mm'),
         n('psx', 'Hệ số l0/L khi uốn do Mx', 0.7), n('psy', 'Hệ số l0/L khi uốn do My', 0.7), n('kl', 'Tỉ lệ mô men dài hạn ML/M', 0.8, '', { z: 1, max: 1, w: 1 })]],
       ['Vật liệu', [conc, gb, { ...steel(), w: 1 }]],
-      ['Cốt thép chọn', [n('nx', 'Số thanh mỗi cạnh b', 3, '', { int: 1, min: 2, max: 20 }), n('ny', 'Số thanh mỗi cạnh h', 4, '', { int: 1, min: 2, max: 20 }), dia('d', 'Đường kính dọc', 20), dia('dsw', 'Đường kính đai', 8), n('s', 'Bước đai', 200, 'mm')]],
+      ['Cốt thép chọn', [n('nx', 'Số thanh mỗi cạnh b', 3, '', { int: 1, min: 2, max: 20, if: s => s.sec !== 'C' }), n('ny', 'Số thanh mỗi cạnh h', 4, '', { int: 1, min: 2, max: 20, if: s => s.sec !== 'C' }), n('nb', 'Số thanh quanh chu vi', 8, '', { int: 1, min: 6, max: 60, if: s => s.sec === 'C', w: 1 }), dia('d', 'Đường kính dọc', 20), dia('dsw', 'Đường kính đai', 8), n('s', 'Bước đai', 200, 'mm')]],
       ['Tổ hợp nội lực tính toán', [{ id: 'combos', l: 'Mỗi dòng: N  Mx  My (kN, kNm). Nén mang dấu dương.', area: 1, w: 1, d: '1850 120 45\n1620 165 30\n1240 90 110', tip: 'Dán được từ Excel hoặc ETABS, tối đa 200 dòng. Mx gây uốn theo cạnh h.' }]]] },
     { id: 'san', t: 'Sàn', h: 'Ô bản sàn', lead: 'Bản kê 4 cạnh hoặc bản dầm, tính trên dải 1 m. TCVN 5574:2018.', calc: KC.slab, draw: DRAW.slab, g: [
       ['Ô bản', [n('l1', 'Cạnh ngắn l1', 4, 'm'), n('l2', 'Cạnh dài l2', 5.2, 'm'), sel('fx', 'Số gối ngàm theo phương l1', '2', [['0', '0, kê hai đầu'], ['1', '1 đầu ngàm'], ['2', '2 đầu ngàm']]), sel('fy', 'Số gối ngàm theo phương l2', '2', [['0', '0, kê hai đầu'], ['1', '1 đầu ngàm'], ['2', '2 đầu ngàm']]),
@@ -47,44 +54,86 @@
       ['Cọc', [sel('meth', 'Loại cọc và công thức', 'd14', Object.entries(KC.PILE).map(([k, v]) => [k, v.t]), { w: 1 }), sel('shape', 'Tiết diện', 'sq', [['sq', 'Vuông'], ['ci', 'Tròn']]), n('D', 'Cạnh hoặc đường kính', 300, 'mm'), n('L', 'Chiều dài trong đất', 18, 'm'), n('top', 'Độ sâu đáy đài', 1.5, 'm')]],
       ['Địa chất từ mặt đất', [{ id: 'layers', table: 1, w: 1, l: '', cols: [['name', 'Lớp', 'txt'], ['type', 'Loại', [['c', 'Dính'], ['s', 'Rời']]], ['t', 'Dày, m'], ['N', 'N', 'z'], ['cu', 'cu, kPa', 'z'], ['g', 'γ, kN/m³']],
         d: [['Đất lấp', 's', '1.5', '3', '0', '17'], ['Sét dẻo mềm', 'c', '7', '4', '0', '8'], ['Sét pha', 'c', '6', '14', '0', '9'], ['Cát chặt vừa', 's', '12', '28', '0', '10']] }], 'N là chỉ số SPT. cu = 0 thì lấy 6,25N. Dưới mực nước ngầm dùng γ đẩy nổi.'],
-      ['Hệ số sức kháng', [n('kb', 'Mũi, đất rời: qb = k·N', 300), n('kc', 'Mũi, đất dính: qb = k·cu', 9), n('fs', 'Thân, đất rời: f = k·N', 3.33), n('fc', 'Thân, đất dính: f = k·cu', 1), n('gk', 'Hệ số tin cậy đất γk', 1.75), n('gn', 'Hệ số tầm quan trọng γn', 1.15), n('g0', 'Hệ số điều kiện γ0', 1.15)], 'Bản 2014: γk = 1,75 (1–5 cọc); 1,65 (6–10); 1,55 (11–20); 1,4 (≥ 21). γ0 = 1 cho cọc đơn, 1,15 cho móng nhiều cọc. Bản 2025: γk chịu nén theo phương pháp xác định, nhập theo bản chính thức.'],
+      ['Hệ số sức kháng', [n('kb', 'Mũi, đất rời: qb = k·N', 300), n('kc', 'Mũi, đất dính: qb = k·cu', 9), n('fs', 'Thân, đất rời: f = k·N', 3.33), n('fc', 'Thân, đất dính: f = k·cu', 1), n('gk', 'Hệ số tin cậy đất γk', 1.75, '', { if: s => !s.meth.endsWith('25') }), n('g0', 'Hệ số điều kiện γ0', 1.15, '', { if: s => !s.meth.endsWith('25') }), n('gn', 'Hệ số tầm quan trọng γn', 1.15), n('nv', 'Hệ số vượt tải trung bình', 1.15, '', { if: s => s.meth.endsWith('25') })], 'Bản 2014: γk = 1,75 (1–5 cọc); 1,65 (6–10); 1,55 (11–20); 1,4 (≥ 21). γ0 = 1 cho cọc đơn, 1,15 cho móng nhiều cọc. Bản 2025: Rd = 2/3·Ru với tải tính toán và Ru/3 với tải tiêu chuẩn.'],
       ['Vật liệu cọc', [conc, steel(), n('nb', 'Số thanh dọc', 4, '', { int: 1 }), dia('db', 'Đường kính', 16), n('phi', 'Hệ số uốn dọc φ', 1, '', { max: 1 }), n('gcb', 'Hệ số điều kiện γcb', 0.85, '', { max: 1, tip: 'Cọc nhồi nhân thêm hệ số thi công 0,7–1,0' })]],
-      ['Đài và tải tính toán', [n('nx', 'Số cọc theo x', 2, '', { int: 1, max: 20 }), n('ny', 'Số cọc theo y', 2, '', { int: 1, max: 20 }), n('sx', 'Bước cọc x', 0.9, 'm'), n('sy', 'Bước cọc y', 0.9, 'm'), n('ed', 'Tim cọc biên đến mép đài', 0.3, 'm'), sel('wp', 'Cộng trọng lượng cọc', 'no', [['no', 'Không'], ['yes', 'Có']]), n('N', 'Lực dọc N', 1500, 'kN'), n('Mx', 'Mx (gây uốn theo y)', 40, 'kNm', { s: 1 }), n('My', 'My (gây uốn theo x)', 60, 'kNm', { s: 1 })]]] },
+      ['Đài và tải tính toán', [n('nx', 'Số cọc theo x', 2, '', { int: 1, max: 20 }), n('ny', 'Số cọc theo y', 2, '', { int: 1, max: 20 }), n('sx', 'Bước cọc x', 0.9, 'm'), n('sy', 'Bước cọc y', 0.9, 'm'), n('ed', 'Tim cọc biên đến mép đài', 0.3, 'm'), sel('wp', 'Cộng trọng lượng cọc', 'no', [['no', 'Không'], ['yes', 'Có']]), n('N', 'Lực dọc N', 1500, 'kN'), n('Mx', 'Mx (gây uốn theo y)', 40, 'kNm', { s: 1 }), n('My', 'My (gây uốn theo x)', 60, 'kNm', { s: 1 })]],
+      ['Tính đài cọc', [sel('cap', 'Kiểm tra đài', 'yes', [['yes', 'Có'], ['no', 'Bỏ qua']], { w: 1 }), ...[n('hd', 'Chiều cao đài', 700, 'mm'), n('ad', 'Khoảng cách a đến thép', 120, 'mm'), n('cx', 'Cột, cạnh theo x', 400, 'mm'), n('cy', 'Cột, cạnh theo y', 400, 'mm'), sel('cconc', 'Bê tông đài', 'B25', CO), steel('csteel', 'Thép đài'), gb, dia('dcx', 'Thép theo x', 16), n('scx', 'Bước', 150, 'mm'), dia('dcy', 'Thép theo y', 16), n('scy', 'Bước', 150, 'mm')].map(x => ({ ...x, if: s => s.cap !== 'no' }))]]] },
+    { id: 'lun-coc', t: 'Lún móng cọc', h: 'Độ lún móng cọc', lead: 'Khối móng quy ước, lún xuyên và nén đàn hồi thân cọc. TCVN 10304.', calc: KC.settle, draw: DRAW.settle, g: [
+      ['Cọc', [sel('shape', 'Tiết diện', 'sq', [['sq', 'Vuông'], ['ci', 'Tròn']]), n('D', 'Cạnh hoặc đường kính', 300, 'mm'), n('L', 'Chiều dài trong đất', 18, 'm'), n('top', 'Độ sâu đáy đài', 1.5, 'm'), n('nx', 'Số cọc theo x', 2, '', { int: 1, max: 40 }), n('ny', 'Số cọc theo y', 2, '', { int: 1, max: 40 }), n('sx', 'Bước cọc x', 0.9, 'm'), n('sy', 'Bước cọc y', 0.9, 'm'), { ...conc, w: 1 }]],
+      ['Tải và giới hạn', [n('N', 'N tiêu chuẩn tại đáy đài, gồm đài', 1300, 'kN'), n('Su', 'Độ lún giới hạn', 10, 'cm'), n('nu', 'Hệ số Poisson đất ν', 0.35, '', { max: 0.49, w: 1 })]],
+      ['Địa chất từ mặt đất', [{ id: 'layers', table: 1, w: 1, l: '', cols: [...PG, ['g', 'γ, kN/m³'], ['E', 'E, MPa']], d: [['Đất lấp', '1.5', '17', '5'], ['Sét dẻo mềm', '7', '8', '4'], ['Sét pha', '6', '9', '9'], ['Cát chặt vừa', '20', '10', '20']] }], 'Dưới mực nước ngầm dùng γ đẩy nổi. E là mô đun biến dạng của đất.']] },
+    { id: 'coc-ngang', t: 'Cọc chịu tải ngang', h: 'Cọc chịu tải trọng ngang', lead: 'Dầm trên nền đàn hồi với hệ số nền tăng theo độ sâu. TCVN 10304, Phụ lục A.', calc: KC.lateral, draw: DRAW.lateral, wf: 1, g: [
+      ['Cọc', [sel('shape', 'Tiết diện', 'sq', [['sq', 'Vuông'], ['ci', 'Tròn']]), n('D', 'Cạnh hoặc đường kính', 300, 'mm'), n('L', 'Chiều dài trong đất', 18, 'm'), n('e0', 'Đoạn tự do trên mặt đất', 0, 'm', { z: 1 }), sel('head', 'Đầu cọc', 'fix', [['fix', 'Ngàm trong đài'], ['free', 'Tự do']]), n('kE', 'Hệ số độ cứng EI', 0.85, '', { max: 1 })]],
+      ['Tải tính toán của một cọc', [n('H', 'Lực ngang H', 20, 'kN'), n('M', 'Mô men M', 0, 'kNm', { s: 1, if: s => s.head === 'free' }), n('N', 'N lớn nhất', 420, 'kN'), n('Nmin', 'N nhỏ nhất', 300, 'kN', { s: 1 }), n('yu', 'Chuyển vị cho phép', 10, 'mm'), n('rM', 'Tỉ lệ mô men thường xuyên', 0.5, '', { z: 1, max: 1 })]],
+      ['Nhóm cọc', [n('np', 'Số cọc trong nhóm', 4, '', { int: 1 }), n('sa', 'Bước cọc / d', 3), sel('inst', 'Cách hạ', 'd', [['d', 'Đóng, ép'], ['b', 'Khoan nhồi']]), n('q0', 'Áp lực đất tại đầu cọc', 25, 'kPa', { z: 1 })]],
+      ['Đất dọc thân cọc, từ đầu cọc xuống', [{ id: 'layers', table: 1, w: 1, l: '', cols: [...PG, ['K', 'K, kN/m⁴'], ['g', 'γ, kN/m³'], ['phi', 'φ, °', 'z'], ['c', 'c, kPa', 'z']], d: [['Sét dẻo mềm', '7', '3000', '8', '12', '10'], ['Sét pha', '6', '5000', '9', '18', '18'], ['Cát chặt vừa', '12', '6000', '10', '30', '2']] }], 'K theo Bảng A.1: sét dẻo chảy 1 350–2 350; dẻo mềm, cát bụi 2 350–4 000; dẻo cứng, cát mịn 4 000–6 000; cứng, cát thô 6 000–10 000 kN/m⁴.'],
+      ['Vật liệu và cốt thép', [conc, steel(), n('nb', 'Số thanh dọc', 4, '', { int: 1, min: 4 }), dia('db', 'Đường kính', 16), n('c', 'Lớp bảo vệ đến mép đai', 30, 'mm'), dia('dsw', 'Đai', 6), n('gcb', 'Hệ số điều kiện γcb', 0.85, '', { max: 1, w: 1 })]]] },
+    { id: 'vach', t: 'Vách', h: 'Vách bê tông cốt thép', lead: 'Nén uốn, cắt, vùng biên và cấu tạo kháng chấn. TCVN 5574:2018, TCVN 9386.', calc: KC.wall, draw: DRAW.wall, g: [
+      ['Kích thước', [n('tw', 'Bề dày vách', 250, 'mm'), n('lw', 'Chiều dài vách', 3000, 'mm'), n('hs', 'Chiều cao tầng', 3.6, 'm'), n('psi', 'Hệ số l0/H ngoài mặt phẳng', 0.8), n('c', 'Lớp bảo vệ đến mép thép ngang', 20, 'mm'), n('lc', 'Chiều dài vùng biên', 500, 'mm')]],
+      ['Vật liệu', [{ ...conc, d: 'B30' }, gb, steel(), steel('ssteel', 'Thép ngang', 'CB300-V')]],
+      ['Cốt thép', [n('nb', 'Số thanh mỗi vùng biên', 8, '', { int: 1, min: 4, max: 40 }), dia('db', 'Đường kính vùng biên', 20), dia('dv', 'Thép đứng phần bụng', 12), n('sv', 'Bước', 200, 'mm'), dia('dh', 'Thép ngang', 10), n('sh', 'Bước', 200, 'mm')], 'Số thanh vùng biên xếp thành hai hàng theo hai mặt vách.'],
+      ['Kháng chấn', [sel('eq', 'Kiểm tra cấu tạo', 'yes', [['yes', 'Có'], ['no', 'Bỏ qua']]), n('Hw', 'Tổng chiều cao vách', 36, 'm', { if: s => s.eq === 'yes' }), n('ns', 'Số tầng', 10, '', { int: 1, w: 1, if: s => s.eq === 'yes' })]],
+      ['Tổ hợp nội lực tính toán', [{ id: 'combos', l: 'Mỗi dòng: N  M  Q (kN, kNm, kN). Nén mang dấu dương.', keys: ['N', 'M', 'Q'], area: 1, w: 1, d: '4900 2600 620\n3800 3900 780' }]]] },
     { id: 'noi-luc', t: 'Dầm liên tục', h: 'Nội lực dầm liên tục', lead: 'Biểu đồ bao mô men, lực cắt với hoạt tải chất từng nhịp.', calc: KC.contBeam, draw: DRAW.cont, g: [
       ['Các nhịp, tải tiêu chuẩn', [{ id: 'spans', table: 1, w: 1, l: '', max: 10, cols: [['L', 'L, m'], ['g', 'g, kN/m', 'z'], ['p', 'p, kN/m', 'z'], ['Pg', 'Pg, kN', 'z'], ['Pp', 'Pp, kN', 'z'], ['a', 'a, m', 'z']], d: [['5.4', '18', '9', '0', '0', '0'], ['6', '18', '9', '25', '12', '3'], ['5.4', '18', '9', '0', '0', '0']] }], 'g, p phân bố đều; Pg, Pp là lực tập trung tĩnh và hoạt tải, cách gối trái đoạn a.'],
       ['Liên kết và hệ số', [sel('left', 'Đầu trái', 'pin', END), sel('right', 'Đầu phải', 'pin', END), n('gg', 'Hệ số tĩnh tải', 1.1), n('gp', 'Hệ số hoạt tải', 1.3)]],
       ['Tiết diện', [n('b', 'b', 250, 'mm'), n('h', 'h', 500, 'mm'), { ...conc, w: 1 }]]] },
     { id: 'gio', t: 'Gió', h: 'Tải trọng gió lên nhà', lead: 'Lực gió theo tầng cho nhà mặt bằng chữ nhật. TCVN 2737:2023.', calc: KC.wind, draw: DRAW.wind, g: [
       ['Địa điểm', [sel('zone', 'Vùng áp lực gió', 'II', Object.entries(KC.ZONE).map(([k, v]) => [k, `${k} (${v} daN/m²)`])), sel('terr', 'Dạng địa hình', 'B', [['A', 'A, trống trải'], ['B', 'B, ít che chắn'], ['C', 'C, che chắn mạnh']])]],
-      ['Công trình', [n('b', 'Bề rộng đón gió', 20, 'm'), n('n', 'Số tầng', 9, '', { int: 1, max: 80 }), n('h1', 'Chiều cao tầng 1', 4.5, 'm'), n('ht', 'Chiều cao tầng trên', 3.4, 'm'), n('T1', 'Chu kỳ riêng T1', 0.9, 's'), sel('mat', 'Kết cấu', 'rc', [['rc', 'Bê tông cốt thép'], ['st', 'Thép']])]],
-      ['Hệ số', [n('cd', 'Khí động đón gió', 0.8), n('ch', 'Khí động khuất gió', 0.5, '', { z: 1 }), n('gf', 'Gf nhập tay (0: tự tính)', 0, '', { z: 1, w: 1 })], 'Tự tính Gf: 0,85 khi T1 ≤ 1 s; ngoài ra dùng công thức đơn giản Phụ lục E cho nhà đều, cao không quá 150 m.']] },
+      ['Công trình', [n('b', 'Bề rộng đón gió', 20, 'm'), n('d', 'Chiều sâu nhà theo hướng gió', 15, 'm'), n('n', 'Số tầng', 9, '', { int: 1, max: 80 }), n('h1', 'Chiều cao tầng 1', 4.5, 'm'), n('ht', 'Chiều cao tầng trên', 3.4, 'm'), n('T1', 'Chu kỳ riêng T1', 0.9, 's'), sel('mat', 'Kết cấu', 'rc', [['rc', 'Bê tông cốt thép'], ['st', 'Thép']])]],
+      ['Hệ số', [sel('aero', 'Hệ số khí động', 'auto', [['auto', 'Bảng F.4 theo H/d'], ['man', 'Nhập tay']], { w: 1 }), n('cd', 'Đón gió', 0.8, '', { if: s => s.aero === 'man' }), n('ch', 'Khuất gió', 0.5, '', { z: 1, if: s => s.aero === 'man' }), n('V50', 'V 3 s, 50 năm (0: ước theo W0)', 0, 'm/s', { z: 1 }), n('gf', 'Gf nhập tay (0: tự tính)', 0, '', { z: 1 })], 'Gf = 0,85 khi T1 ≤ 1 s; ngoài ra tính theo công thức (13) với thành phần cộng hưởng, cần V 3 s, 50 năm của địa phương (QCVN 02).']] },
+    { id: 'dong-dat', t: 'Động đất', h: 'Tải trọng động đất', lead: 'Phổ thiết kế và lực tĩnh ngang tương đương theo tầng. TCVN 9386.', calc: KC.seismic, draw: DRAW.seismic, g: [
+      ['Địa điểm', [sel('prov', 'Tỉnh, thành (địa danh cũ)', '', [['', 'Nhập tay'], ...AGR.map(p => [p[0], p[0]])]), sel('dist', 'Quận, huyện', '', s => { const p = AGR.find(q => q[0] === s.prov); return p ? p[1].map(q => [q[0], q[0]]) : [['', '–']]; }), n('agR', 'Đỉnh gia tốc nền agR', 0.0747, 'g', { max: 1 }), sel('spec', 'Dạng phổ', '2', [['1', 'Phổ loại 1'], ['2', 'Phổ loại 2']])], 'agR theo Phụ lục H, TCVN 9386:2012. Phổ loại 1: miền Bắc, miền Trung đến Phú Yên, Gia Lai, Kon Tum; loại 2: từ Đắk Lắk, Khánh Hòa trở vào Nam. Đối chiếu QCVN 02 hiện hành.'],
+      ['Nền và công trình', [sel('soil', 'Loại nền', 'C', [['A', 'A, đá'], ['B', 'B, rất chặt, cứng'], ['C', 'C, chặt vừa'], ['D', 'D, rời, mềm'], ['E', 'E, lớp mềm trên nền cứng']]), n('gI', 'Hệ số tầm quan trọng γI', 1), n('q', 'Hệ số ứng xử q', 3.9), sel('ct', 'Kết cấu, Ct', '0.075', [['0.075', 'Khung bê tông, 0,075'], ['0.085', 'Khung thép, 0,085'], ['0.05', 'Vách và loại khác, 0,050']], { num: 1 }), n('T1', 'T1 nhập tay (0: tự tính)', 0, 's', { z: 1 }), n('psi', 'Hệ số hoạt tải ψE = φψ2', 0.24, '', { z: 1, max: 1 })], 'q khung nhiều tầng nhiều nhịp, dẻo trung bình 3,9; tường 3,0; không đều theo mặt đứng nhân 0,8. ψ2: nhà ở, văn phòng 0,3; hội họp, thương mại 0,6; kho 0,8. φ: mái 1,0; các tầng 0,8 hoặc 0,5.'],
+      ['Các tầng từ dưới lên, tải tiêu chuẩn', [{ id: 'levels', table: 1, w: 1, l: '', max: 80, cols: [['h', 'Cao tầng, m'], ['G', 'Tĩnh tải, kN'], ['Q', 'Hoạt tải, kN', 'z']], d: [['4', '6500', '1500'], ...Array(6).fill(['3.6', '6000', '1500']), ['3.3', '5000', '400']] }]]] },
+    { id: 'to-hop', t: 'Tổ hợp nội lực', h: 'Tổ hợp nội lực', lead: 'Tự lập mọi tổ hợp cơ bản và động đất từ nội lực tiêu chuẩn của từng trường hợp tải. TCVN 2737:2023.', calc: KC.combine, draw: null, wf: 1, g: [
+      ['Nội lực tiêu chuẩn từng trường hợp tải', [{ id: 'cases', table: 1, w: 1, l: '', max: 12, cols: [['name', 'Tên', 'txt'], ['type', 'Loại', Object.entries(KC.CASE)], ['N', 'N, kN', 's'], ['Mx', 'Mx, kNm', 's'], ['My', 'My, kNm', 's'], ['Q', 'Q, kN', 's'], ['gf', 'γf']],
+        d: [['TT', 'G', '1250', '35', '12', '20', '1.1'], ['HT', 'Q', '320', '14', '6', '8', '1.3'], ['GX', 'W', '60', '95', '4', '42', '2.1'], ['GY', 'W', '45', '6', '70', '5', '2.1'], ['EX', 'E', '70', '110', '8', '48', '1'], ['EY', 'E', '50', '9', '85', '6', '1']] }], 'Nén mang dấu dương. γf: bê tông 1,1; hoàn thiện 1,2–1,3; hoạt tải 1,3 (< 2 kN/m²) hoặc 1,2; gió 2,1. Dài hạn: thiết bị, kho, phần dài hạn của hoạt tải.'],
+      ['Tuỳ chọn', [n('gn', 'Hệ số tầm quan trọng γn', 1), n('psi2', 'ψ2 trong tổ hợp động đất', 0.3, '', { z: 1, max: 1 }), sel('sign', 'Gió, động đất đổi chiều', 'yes', [['yes', 'Có, ±'], ['no', 'Không']]), sel('fav', 'Tĩnh tải có lợi γf = 0,9', 'yes', [['yes', 'Có xét'], ['no', 'Không']])]]] },
+    { id: 'dam-thep', t: 'Dầm thép', h: 'Dầm thép chữ I', lead: 'Bền, ổn định tổng thể, ổn định cục bộ và độ võng. TCVN 5575:2024.', calc: KC.steelBeam, draw: DRAW.isec, g: [
+      secI('400x200x8x13'), steelMat,
+      ['Nội lực tính toán', [n('M', 'Mô men M', 180, 'kNm', { z: 1 }), n('Q', 'Lực cắt Q', 120, 'kN', { z: 1 })]],
+      ['Nhịp, giằng cánh nén', [n('L', 'Nhịp L', 6, 'm'), sel('sch', 'Sơ đồ', 'ss', [['ss', 'Đơn giản'], ['ct', 'Công xôn']]), sel('brace', 'Giằng cánh nén', '1', [['full', 'Sàn cứng liên tục'], ['0', 'Không giằng trong nhịp'], ['1', 'Một điểm giữa nhịp'], ['2', 'Từ hai điểm trở lên']], { w: 1 }), n('lef', 'Khoảng cách giằng', 2, 'm', { if: s => s.brace === '2' }), sel('load', 'Dạng tải', 'q', [['q', 'Phân bố đều'], ['P', 'Tập trung giữa nhịp']], { if: s => s.brace !== 'full' }), sel('at', 'Tải đặt ở', 'top', [['top', 'Cánh nén'], ['bot', 'Cánh kéo']], { if: s => s.brace !== 'full' })]],
+      ['Độ võng, tải tiêu chuẩn', [n('qn', 'Tải phân bố', 25, 'kN/m', { z: 1 }), n('Pn', 'Tải tập trung', 0, 'kN', { z: 1 }), n('fu', 'Giới hạn L/', 250, '', { w: 1 })]]] },
+    { id: 'cot-thep', t: 'Cột thép', h: 'Cột thép nén uốn', lead: 'Bền, ổn định trong và ngoài mặt phẳng uốn, ổn định cục bộ. TCVN 5575:2024.', calc: KC.steelCol, draw: DRAW.isec, g: [
+      secI('390x300x10x16'), steelMat,
+      ['Nội lực tính toán', [n('N', 'Lực nén N', 900, 'kN'), n('M', 'Mô men Mx', 160, 'kNm', { z: 1 }), n('kM', 'M phần ba giữa / Mmax', 1, '', { max: 1, w: 1 })]],
+      ['Chiều dài tính toán', [n('L', 'Chiều dài cột', 5, 'm'), n('mx', 'Hệ số μx trong mặt phẳng', 1.2), n('ly', 'ly ngoài mặt phẳng', 2.5, 'm', { w: 1 })]]] },
+    { id: 'lien-ket', t: 'Liên kết', h: 'Liên kết bu lông và đường hàn', lead: 'Bu lông chịu cắt, mặt bích chịu mô men, đường hàn góc. TCVN 5575:2024.', calc: KC.joint, draw: DRAW.joint, g: [
+      ['Loại liên kết', [sel('kind', 'Kiểm tra', 'end', [['end', 'Mặt bích: mô men, kéo, cắt'], ['cut', 'Bu lông chịu cắt, bản mã'], ['weld', 'Đường hàn góc']], { w: 1 })]],
+      ['Nội lực tính toán', [n('M', 'Mô men M', 60, 'kNm', { z: 1 }), n('Q', 'Lực cắt Q', 80, 'kN', { z: 1 }), n('N', 'Lực kéo N', 0, 'kN', { z: 1, w: 1 })]],
+      ['Thép cơ bản', [sel('grade', 'Mác thép', 'SS400', GR), n('t', 'Tổng bản dày cùng phía / bản 1', 16, 'mm'), n('t2', 'Bản 2', 12, 'mm', { if: s => s.kind === 'weld' }), n('gc', 'Hệ số γc', 1)]],
+      ['Bu lông', [sel('cls', 'Cấp độ bền', '8.8', Object.keys(KC.BOLT)), sel('d', 'Đường kính', '20', Object.keys(KC.AB).map(k => [k, 'M' + k]), { num: 1 }), n('nx', 'Số cột', 2, '', { int: 1, max: 10 }), n('ny', 'Số hàng', 4, '', { int: 1, max: 20 }), n('sx', 'Bước ngang', 100, 'mm'), n('sy', 'Bước đứng', 110, 'mm'), n('e', 'Khoảng cách đến mép', 45, 'mm'), n('ns', 'Số mặt cắt', 1, '', { int: 1, max: 2 })].map(x => ({ ...x, if: s => s.kind !== 'weld' }))],
+      ['Đường hàn', [sel('we', 'Que hàn', 'E42 (N42)', Object.keys(KC.WELD)), sel('auto', 'Phương pháp', 'no', [['no', 'Hàn tay'], ['yes', 'Tự động']]), n('kf', 'Chiều cao hàn kf', 8, 'mm'), n('lw', 'Chiều dài mỗi đường', 250, 'mm'), sel('sides', 'Số đường hàn', '2', [['1', '1'], ['2', '2']], { num: 1, w: 1 })].map(x => ({ ...x, if: s => s.kind === 'weld' }))]] },
+    { id: 'ban-ve', t: 'Bản vẽ', h: 'Bản vẽ', lead: '', page: 1 },
     { id: 'neo-noi', t: 'Neo, nối thép', h: 'Neo và nối chồng cốt thép', lead: 'Chiều dài neo, nối cho thanh chịu kéo và chịu nén. TCVN 5574:2018.', calc: KC.anchorage, draw: DRAW.anchorage, g: [
       ['Số liệu', [conc, steel('steel', 'Cốt thép'), dia('d', 'Đường kính', 20), n('pct', 'Tỉ lệ nối tại một tiết diện', 50, '%', { max: 100 }), n('k', 'Tỉ số As tính / As đặt', 1, '', { max: 1, w: 1 })]]] },
-    { id: 'tra-bang', t: 'Tra bảng', h: 'Bảng tra', lead: 'Diện tích cốt thép và cường độ vật liệu.', view: lookup },
-    { id: 'tong-hop', t: 'Tổng hợp', h: 'Bảng tổng hợp cấu kiện', lead: 'Các cấu kiện đã lưu trên trình duyệt này.', view: summary }
+    { id: 'tra-bang', t: 'Tra bảng', h: 'Bảng tra', lead: 'Cốt thép, vật liệu, thép hình và hoạt tải tiêu chuẩn.', view: lookup },
+    { id: 'tong-hop', t: 'Hồ sơ tính toán', h: 'Hồ sơ tính toán', lead: 'Các cấu kiện đã lưu trên trình duyệt này, xuất thành thuyết minh Word.', view: summary }
   ];
 
   /* ---------- trạng thái ---------- */
-  let S = { v: {}, saved: [] };
+  let S = { v: {}, saved: [], prj: {} };
+  const ops = (x, s) => typeof x.op === 'function' ? x.op(s) : x.op, vis = (m, s) => m.g.map(([t, fs, tip]) => [t, fs.filter(x => !x.if || x.if(s)), tip]).filter(g => g[1].length);
   const vn = d => Array.isArray(d) ? d.map(vn) : d.replace(/(\d)\.(\d)/g, '$1,$2');
   const defs = m => Object.fromEntries((m.g || []).flatMap(g => g[1]).map(x => [x.id, x.op ? x.d : vn(x.d)]));
-  const load = d => { if (d && typeof d === 'object') S = { v: d.v || {}, saved: Array.isArray(d.saved) ? d.saved : [] }; for (const m of MODS) S.v[m.id] = { ...defs(m), ...(S.v[m.id] || {}) }; };
+  const load = d => { if (d && typeof d === 'object') S = { v: d.v || {}, saved: Array.isArray(d.saved) ? d.saved : [], prj: d.prj || {} }; for (const m of MODS) S.v[m.id] = { ...defs(m), ...(S.v[m.id] || {}) }; };
   const save = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch { } };
   const num = v => { const t = String(v).trim().replace(/\s/g, ''); return t === '' ? NaN : Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); };
   const valid = (x, o) => Number.isFinite(x) && (o.s || (o.z ? x >= 0 : x > 0)) && !(o.max != null && x > o.max) && !(o.min != null && x < o.min) && !(o.int && !Number.isInteger(x));
 
-  function read(m) {
-    const s = S.v[m.id], i = {}, bad = [];
+  function read(m, s = S.v[m.id]) {
+    const i = {}, bad = []; if (s.prof && s.prof !== 'man') s = { ...s, make: 'r', ...Object.fromEntries(['h', 'b', 'tw', 'tf'].map((k, j) => [k, String(KC.PROF[s.prof][j])])) };
     for (const x of m.g.flatMap(g => g[1])) {
       const hid = x.if && !x.if(s), v = s[x.id];
       if (x.op) i[x.id] = x.num ? Number(v) : v;
       else if (x.area) {
-        i[x.id] = String(v).split('\n').map(l => l.trim()).filter(Boolean).slice(0, 200).map(l => { const [N, Mx = 0, My = 0] = l.split(/[\s;]+/).map(num); return { N, Mx, My }; });
-        if (!i[x.id].length || i[x.id].some(c => !Number.isFinite(c.N + c.Mx + c.My) || (!c.N && !c.Mx && !c.My))) bad.push([x.id, 'Tổ hợp nội lực: mỗi dòng cần ba số N Mx My cách nhau bằng dấu cách hoặc tab']);
+        const K = x.keys || ['N', 'Mx', 'My']; i[x.id] = String(v).split('\n').map(l => l.trim()).filter(Boolean).slice(0, 200).map(l => { const q = l.split(/[\s;]+/).map(num); return Object.fromEntries(K.map((k, j) => [k, q[j] ?? 0])); });
+        if (!i[x.id].length || i[x.id].some(c => K.some(k => !Number.isFinite(c[k])) || K.every(k => !c[k]))) bad.push([x.id, `Tổ hợp nội lực: mỗi dòng cần ba số ${K.join(' ')} cách nhau bằng dấu cách hoặc tab`]);
       } else if (x.table) {
         i[x.id] = v.map((r, k) => Object.fromEntries(x.cols.map((c, j) => {
           if (c[2] === 'txt' || Array.isArray(c[2])) return [c[0], r[j]];
-          const q = num(r[j]); if (!valid(q, { z: c[2] === 'z' })) bad.push([`${x.id}-${k}-${j}`, `Dòng ${k + 1}, cột ${c[1]}`]); return [c[0], q];
+          const q = num(r[j]); if (!valid(q, { z: c[2] === 'z', s: c[2] === 's' })) bad.push([`${x.id}-${k}-${j}`, `Dòng ${k + 1}, cột ${c[1]}`]); return [c[0], q];
         })));
       } else { i[x.id] = num(v); if (hid) { if (!Number.isFinite(i[x.id])) i[x.id] = num(x.d); } else if (!valid(i[x.id], x)) bad.push([x.id, x.l + (x.int ? ' (số nguyên)' : '') + (x.min != null ? ` ≥ ${x.min}` : '') + (x.max != null ? ` ≤ ${f(x.max)}` : '')]); }
     }
@@ -92,32 +141,35 @@
   }
 
   /* ---------- khung ---------- */
-  let cur = MODS[0], selCombo = null, last = null;
+  let cur = MODS[0], selCombo = null, last = null; const lastOf = {};
   function field(x, s) {
     if (x.if && !x.if(s)) return '';
     const id = `${cur.id}-${x.id}`, tip = x.tip ? `<small>${x.tip}</small>` : '';
     if (x.table) return `<div class="w"><div class="scroll"><table class="tin"><thead><tr>${x.cols.map(c => `<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${s[x.id].map((r, k) => `<tr>${x.cols.map((c, j) => {
       const q = `id="${id}-${k}-${j}" data-t="${x.id}" data-r="${k}" data-c="${j}" aria-label="${c[1]}, dòng ${k + 1}"`;
-      return `<td>${Array.isArray(c[2]) ? `<select ${q}>${c[2].map(o => `<option value="${o[0]}"${o[0] === r[j] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>` : `<input ${q} ${c[2] === 'txt' ? 'class="txt"' : 'inputmode="decimal"'} value="${esc(r[j])}">`}</td>`;
+      return `<td>${Array.isArray(c[2]) ? `<select ${q}>${c[2].map(o => `<option value="${o[0]}"${o[0] === r[j] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>` : `<input ${q} ${c[2] === 'txt' ? 'class="txt"' : 'inputmode="' + (c[2] === 's' ? 'text' : 'decimal') + '"'} value="${esc(r[j])}">`}</td>`;
     }).join('')}<td><button type="button" class="x" data-del="${x.id}" data-r="${k}" aria-label="Xoá dòng ${k + 1}"${s[x.id].length < 2 ? ' disabled' : ''}>✕</button></td></tr>`).join('')}</tbody></table></div><button type="button" data-add="${x.id}" style="margin-top:8px">Thêm dòng</button></div>`;
-    const c = x.op ? `<select id="${id}" data-f="${x.id}">${x.op.map(o => `<option value="${o[0]}"${o[0] === String(s[x.id]) ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`
+    const c = x.op ? `<select id="${id}" data-f="${x.id}">${ops(x, s).map(o => `<option value="${o[0]}"${o[0] === String(s[x.id]) ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`
       : x.area ? `<textarea id="${id}" data-f="${x.id}" spellcheck="false">${esc(s[x.id])}</textarea>` : `<input id="${id}" data-f="${x.id}" inputmode="${x.s ? 'text' : 'decimal'}" autocomplete="off" value="${esc(s[x.id])}">`;
     return `<label${x.w ? ' class="w"' : ''} for="${id}">${x.l}<div class="in">${c}${x.u ? `<span>${x.u}</span>` : ''}</div>${tip}</label>`;
   }
-  const form = () => cur.g.map(([t, fs, tip]) => `<fieldset><legend>${t}</legend><div class="grid">${fs.map(x => field(x, S.v[cur.id])).join('')}</div>${tip ? `<small style="margin-top:8px">${tip}</small>` : ''}</fieldset>`).join('');
+  const form = () => vis(cur, S.v[cur.id]).map(([t, fs, tip]) => `<fieldset><legend>${t}</legend><div class="grid">${fs.map(x => field(x, S.v[cur.id])).join('')}</div>${tip ? `<small style="margin-top:8px">${tip}</small>` : ''}</fieldset>`).join('');
 
   function show() {
-    $('#nav').innerHTML = MODS.map(m => `<a href="#${m.id}"${m === cur ? ' aria-current="page"' : ''}>${m.t}</a>`).join('');
-    const a = $('#nav [aria-current]'), nv = $('#nav'); if (a) nv.scrollLeft = a.offsetLeft - nv.clientWidth / 3;
-    selCombo = null;
+    const G = GROUP.find(g => g[1].includes(cur.id)); lastOf[G[0]] = cur.id;
+    $('#nav').innerHTML = GROUP.map(g => `<a href="#${lastOf[g[0]] || g[1][0]}"${g === G ? ' aria-current="true"' : ''}>${g[0]}</a>`).join('');
+    $('#sub').innerHTML = G[1].length > 1 ? G[1].map(id => MODS.find(m => m.id === id)).map(m => `<a href="#${m.id}"${m === cur ? ' aria-current="page"' : ''}>${m.t}</a>`).join('') : '';
+    for (const nv of [$('#nav'), $('#sub')]) { const a = $('[aria-current]', nv); if (a) nv.scrollLeft = a.offsetLeft - nv.clientWidth / 3; }
+    selCombo = null; document.body.classList.toggle('wide', !!cur.page);
+    window.BANVE.unmount(); if (cur.page) { $('#main').innerHTML = ''; window.BANVE.mount($('#main'), API); return; }
     if (cur.view) { $('#main').innerHTML = `<h2>${cur.h}</h2><p class="lead">${cur.lead}</p>` + cur.view(); return; }
-    $('#main').innerHTML = `<div class="cols"><form class="form" autocomplete="off"><h2>${cur.h}</h2><p class="lead">${cur.lead}</p><div id="fs">${form()}</div></form><section id="out" aria-label="Kết quả"></section></div><a class="mini" id="mini" href="#out"></a>`;
+    $('#main').innerHTML = `<div class="cols${cur.wf ? ' wf' : ''}"><form class="form" autocomplete="off"><h2>${cur.h}</h2><p class="lead">${cur.lead}</p><div id="fs">${form()}</div></form><section id="out" aria-label="Kết quả"></section></div><a class="mini" id="mini" href="#out"></a>`;
     calc();
   }
   function calc() {
     const { i, bad } = read(cur), o = $('#out');
     document.querySelectorAll('.bad').forEach(e => e.classList.remove('bad'));
-    if (cur.id === 'cot') i.sel = selCombo;
+    if (cur.id === 'cot' || cur.id === 'vach') i.sel = selCombo;
     if (bad.length) {
       bad.forEach(([id]) => { const e = document.getElementById(`${cur.id}-${id}`); (e?.closest('.in') || e)?.classList.add('bad'); });
       o.innerHTML = `<div class="err"><h3>Số liệu chưa hợp lệ</h3>${bad.map(b => esc(b[1])).join('<br>')}</div>`; last = null; mini('Kiểm tra số liệu', '', true); return;
@@ -130,43 +182,104 @@
   const mainSum = R => (R.sum || []).map(esc).join('; ');
 
   function render(R, i) {
-    const w = R.checks.reduce((m, c) => !m || c.ratio > m.ratio ? c : m, null), hasDraw = Object.keys(R.out).length > 0;
+    const w = R.checks.reduce((m, c) => !m || c.ratio > m.ratio ? c : m, null), hasDraw = cur.draw && Object.keys(R.out).length > 0;
     const head = R.info || (cur.id === 'noi-luc' && R.ok) ? `<div class="verdict"><b>${esc(R.sum[0].replace(/^\D*/, ''))}</b><p><strong>${esc(R.sum[0].replace(/\s*\d.*$/, ''))}</strong>${R.sum.slice(1).map(esc).join('; ')}</p></div>`
       : `<div class="verdict${R.ok ? '' : ' fail'}"><b>${R.ok ? 'Đạt' : 'Không đạt'}</b><p><strong>Hệ số sử dụng lớn nhất ${pct(R.ratio)} (${esc(w.name.toLowerCase())})</strong>${mainSum(R)}</p></div>`;
     $('#out').innerHTML = `<div class="print-in">${printIn()}</div>${head}${hasDraw ? `<div class="draw">${cur.draw(i, R)}</div>` : ''}
       ${R.warns.length ? `<ul class="warn">${R.warns.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
-      <div class="acts">${R.info ? '' : `<div class="in"><input id="mname" aria-label="Tên cấu kiện" placeholder="Tên, ví dụ ${{ dam: 'D1', cot: 'C1', san: 'S1', mong: 'M1', coc: 'ĐC1' }[cur.id] || 'DLT1'}" maxlength="40"></div><button type="button" class="pri" data-a="save">Lưu vào tổng hợp</button>`}
+      <div class="acts${hasDraw || R.warns.length ? '' : ' gap'}">${R.info ? '' : `<div class="in"><input id="mname" aria-label="Tên cấu kiện" placeholder="Tên, ví dụ ${{ dam: 'D1', cot: 'C1', san: 'S1', mong: 'M1', coc: 'ĐC1', vach: 'V1', 'dam-thep': 'DT1', 'cot-thep': 'CT1', 'lien-ket': 'LK1' }[cur.id] || 'CK1'}" maxlength="40"></div><button type="button" class="pri" data-a="save">Lưu vào tổng hợp</button>`}
       ${cur.id === 'noi-luc' && R.out.tb ? '<button type="button" data-a="tobeam">Tính thép nhịp ở mục Dầm</button><button type="button" data-a="tosup">Tính thép gối ở mục Dầm</button>' : ''}
-      <button type="button" data-a="copy">Chép thuyết minh</button>${self === top ? '<button type="button" data-a="print">In</button>' : ''}<button type="button" data-a="reset">Về số liệu mẫu</button></div>
+      ${cur.id === 'to-hop' ? '<button type="button" class="pri" data-a="tocol">Đưa tổ hợp sang mục Cột</button><button type="button" data-a="todam">Đưa M, Q sang mục Dầm</button>' : ''}
+      ${['cot', 'dam-thep', 'cot-thep'].includes(cur.id) ? `<button type="button" data-a="fit">${cur.id === 'cot' ? 'Tìm đường kính nhỏ nhất đạt' : 'Tìm thép hình nhẹ nhất đạt'}</button>` : ''}
+      ${['lun-coc', 'coc-ngang'].includes(cur.id) ? '<button type="button" data-a="frompile">Lấy kích thước từ mục Cọc</button>' : ''}
+      <button type="button" data-a="word">Tải Word</button><button type="button" data-a="copy">Chép thuyết minh</button>${self === top ? '<button type="button" data-a="print">In</button>' : ''}<button type="button" data-a="reset">Về số liệu mẫu</button></div>
       ${R.checks.length ? `<h3>Các điều kiện kiểm tra</h3><ul class="chk">${R.checks.map(c => `<li class="${c.ok ? '' : 'no'}"><span class="n">${esc(c.name)}</span><span class="bar"><i style="width:${Math.min(100, (c.ratio || 0) * 100)}%"></i></span><span class="v">${pct(c.ratio)}</span><span class="d">${c.detail}</span></li>`).join('')}</ul>` : ''}
       ${extra(R, i)}<h3>Thuyết minh tính toán</h3><div class="steps">${steps(R)}</div>`;
     mini(R.info || (cur.id === 'noi-luc' && R.ok) ? esc(R.sum[0]) : `${R.ok ? 'Đạt' : 'Không đạt'}, hệ số ${pct(R.ratio)}`, 'Xem kết quả', !R.ok);
   }
   const steps = R => R.steps.map(s => s.k === 'h' ? `<h4>${s.t}<span>${s.ref || ''}</span></h4>` : `<p class="${s.k === 'f' ? 'f' : 'note'}">${s.t}</p>`).join('');
-  const inputs = () => cur.g.flatMap(([t, fs]) => fs.filter(x => !x.if || x.if(S.v[cur.id])).map(x => {
-    const v = S.v[cur.id][x.id];
-    return x.table ? `${t}: ${v.map(r => r.map((c, j) => Array.isArray(x.cols[j][2]) ? x.cols[j][2].find(o => o[0] === c)[1] : c).join(' | ')).join('; ')}` : x.area ? `Tổ hợp: ${v.trim().split('\n').join('; ')}` : `${x.l}: ${x.op ? x.op.find(o => o[0] === String(v))?.[1] : v} ${x.u || ''}`;
+  const inputs = (m = cur, s = S.v[m.id]) => vis(m, s).flatMap(([t, fs]) => fs.map(x => {
+    const v = s[x.id];
+    return x.table ? `${t}: ${v.map(r => r.map((c, j) => Array.isArray(x.cols[j][2]) ? x.cols[j][2].find(o => o[0] === c)[1] : c).join(' | ')).join('; ')}` : x.area ? `Tổ hợp: ${v.trim().split('\n').join('; ')}` : `${x.l}: ${x.op ? ops(x, s).find(o => o[0] === String(v))?.[1] ?? v : v} ${x.u || ''}`;
   }));
   const printIn = () => inputs().map(esc).join('<br>');
   const tbl = (h, rows, cls = () => '') => `<div class="scroll"><table class="res"><thead><tr>${h.map((x, j) => `<th${j ? '' : ' class="l"'}>${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r, k) => `<tr ${cls(k)}>${r.map((c, j) => `<td${j ? '' : ' class="l"'}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   function extra(R) {
     const o = R.out;
-    if (cur.id === 'cot' && o.res) return `<h3>Các tổ hợp (chọn dòng để xem chi tiết)</h3>` + tbl(['Tổ hợp', 'N, kN', 'Mx, kNm', 'My, kNm', 'ηx', 'ηy', 'Hệ số'], o.res.map((r, k) => [`<button type="button" class="x" data-row="${k}" aria-label="Xem tổ hợp ${k + 1}">${k + 1}</button>`, f(r.N, 1), f(r.Mx, 1), f(r.My, 1), f(r.d[0].eta, 3), f(r.d[1].eta, 3), `<span class="${r.util > 1 ? 'no' : ''}">${pct(r.util)}</span>`]), k => `data-row="${k}"${k === o.view ? ' class="on"' : ''}`);
+    if (cur.id === 'dam' && o.AsReq) return options(R);
+    if (cur.id === 'vach' && o.res) return `<h3>Các tổ hợp (chọn dòng để xem chi tiết)</h3>` + tbl(['Tổ hợp', 'N, kN', 'M, kNm', 'Q, kN', 'Nén uốn', 'Cắt'], o.res.map((r, k) => [`<button type="button" class="x" data-row="${k}" aria-label="Xem tổ hợp ${k + 1}">${k + 1}</button>`, f(r.N, 1), f(r.M, 1), f(r.Q, 1), `<span class="${r.util > 1 ? 'no' : ''}">${pct(r.util)}</span>`, `<span class="${r.us > 1 ? 'no' : ''}">${pct(r.us)}</span>`]), k => `data-row="${k}"${k === o.view ? ' class="on"' : ''}`);
+    if (cur.id === 'dong-dat') return `<h3>Lực động đất theo tầng</h3>` + tbl(['Tầng', 'z, m', 'Trọng lượng, kN', 'Fi, kN', 'Lực cắt tầng, kN'], [...o.st].reverse().map(r => [r.j, f(r.z), f(r.W, 0), f(r.F, 1), f(r.V, 1)]));
+    if (cur.id === 'to-hop' && o.env) return `<h3>Nội lực tính toán bất lợi</h3>` + tbl(['Theo', 'N, kN', 'Mx, kNm', 'My, kNm', 'Q, kN', 'Tổ hợp'], o.env.map(e => [esc(e.t), f(e.u.N, 1), f(e.u.Mx, 1), f(e.u.My, 1), f(e.u.Q, 1), `<span class="wrapx">${esc(o.formula(e.u))}</span>`])) + `<h3>Nội lực tiêu chuẩn bất lợi</h3>` + tbl(['Theo', 'N, kN', 'Mx, kNm', 'My, kNm', 'Q, kN', 'Tổ hợp'], o.env.map(e => [esc(e.t), f(e.s.N, 1), f(e.s.Mx, 1), f(e.s.My, 1), f(e.s.Q, 1), `<span class="wrapx">${esc(o.formula(e.s))}</span>`]));
+    if (cur.id === 'lun-coc' && o.rows) return `<h3>Bảng cộng lún dưới mũi cọc</h3>` + tbl(['Lớp', 'Độ sâu, m', 'Dày, m', 'α', 'σgl, kPa', 'σbt, kPa', 'E, MPa', 'Lún, cm'], o.rows.map(r => [esc(r.name), f(r.z), f(r.h), f(r.al, 3), f(r.sg, 1), f(r.bt, 1), f(r.E), f(r.ds, 3)]));
+    if (cur.id === 'coc-ngang' && o.p) { const st = Math.max(1, Math.round(o.p.length / 24)); return `<h3>Chuyển vị và nội lực dọc cọc</h3>` + tbl(['z, m', 'y, mm', 'M, kNm', 'Q, kN'], o.p.filter((_, k) => k % st === 0).map(r => [f(r.z), f(r.y * 1000, 2), f(r.M, 1), f(r.Q, 1)])); }
+    if (cur.id === 'cot' && o.res) return `<h3>Các tổ hợp (chọn dòng để xem chi tiết)</h3>` + tbl(['Tổ hợp', 'N, kN', 'Mx, kNm', 'My, kNm', 'ηx', 'ηy', 'Hệ số'], o.res.map((r, k) => [`<button type="button" class="x" data-row="${k}" aria-label="Xem tổ hợp ${k + 1}">${k + 1}</button>`, f(r.N, 1), f(r.Mx, 1), f(r.My, 1), f(r.d[0].eta, 3), r.d[1] ? f(r.d[1].eta, 3) : '–', `<span class="${r.util > 1 ? 'no' : ''}">${pct(r.util)}</span>`]), k => `data-row="${k}"${k === o.view ? ' class="on"' : ''}`);
     if (cur.id === 'gio') return `<h3>Lực gió theo tầng</h3>` + tbl(['Tầng', 'z, m', 'ze, m', 'k(ze)', 'Đẩy, kN/m²', 'Hút, kN/m²', 'Lực tiêu chuẩn, kN', 'Lực tính toán, kN'], [...o.rows].reverse().map(r => [r.j, f(r.z), f(r.ze), f(r.k, 3), f(r.wd, 3), f(r.wh, 3), f(r.F, 1), f(2.1 * r.F, 1)]));
     if (cur.id === 'neo-noi') return `<h3>Bảng cho mọi đường kính, mm</h3>` + tbl(['Ø', 'Neo kéo', 'Neo nén', 'Nối kéo', 'Nối nén'], o.table.map(r => r.map((x, j) => j ? f(x) : 'Ø' + x)), k => o.table[k][0] === last?.i.d ? 'class="on"' : '');
     return '';
   }
+  // Các phương án một lớp thép kéo đủ diện tích và khoảng hở
+  function options(R) {
+    const i = last.i, o = R.out, gmin = i.pos === 'top' ? 30 : 25, L = [];
+    for (const d of [14, 16, 18, 20, 22, 25, 28]) { const k = Math.max(2, Math.ceil(o.AsReq / area(d) - 1e-9)), gap = (i.b - 2 * (i.c + i.dsw) - k * d) / (k - 1); if (gap >= Math.max(gmin, d) && k <= 10) L.push([k, d, k * area(d), gap]); }
+    return L.length ? `<h3>Phương án một lớp thép kéo, cần ${f(o.AsReq, 0)} mm²</h3><div class="acts opts">${L.map(([k, d, A]) => `<button type="button" data-opt="${k},${d}">${k}Ø${d}<small>${f(A, 0)} mm², dư ${f((A / o.AsReq - 1) * 100, 0)} %</small></button>`).join('')}</div>` : '';
+  }
+  const LIVE = [['A', 'Phòng ở, phòng ngủ, buồng bệnh', '1,5'], ['A', 'Ban công, lô gia nhà ở', '2,0'], ['A', 'Sảnh, hành lang, cầu thang nhà ở', '3,0'], ['B', 'Văn phòng, phòng làm việc, phòng khám, thí nghiệm', '2,0'], ['B', 'Ban công, lô gia nhà làm việc', '2,5'], ['B', 'Sảnh, hành lang, cầu thang nhà làm việc', '3,0'], ['C1', 'Phòng học, phòng đọc', '2,0'], ['C1', 'Phòng ăn, nhà hàng', '3,0'], ['C2', 'Hội trường, khán phòng, phòng chờ', '4,0'], ['C3, C4', 'Triển lãm, nhà thi đấu, phòng tập', '4,0'], ['C5', 'Khán đài đứng, tập trung đông người', '5,0'], ['D1', 'Cửa hàng bán lẻ', '4,0'], ['D2', 'Siêu thị, trung tâm thương mại', '5,0'], ['H', 'Mái không sử dụng', '0,3']];
+  const GF = [['Kết cấu thép', '1,05'], ['Bê tông, bê tông cốt thép, khối xây', '1,1'], ['Lớp trát, lát, hoàn thiện làm tại nhà máy', '1,2'], ['Lớp trát, lát, hoàn thiện làm tại công trường', '1,3'], ['Đất nguyên thổ', '1,1'], ['Đất đắp', '1,15'], ['Thiết bị cố định', '1,05'], ['Hoạt tải < 2,0 kN/m²', '1,3'], ['Hoạt tải ≥ 2,0 kN/m²', '1,2'], ['Gió', '2,1'], ['Tĩnh tải có lợi (lật, trượt, đẩy nổi)', '0,9']];
   function lookup() {
     const D = [6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32], sp = [70, 80, 100, 110, 120, 125, 140, 150, 160, 180, 200, 250, 300], no = ['', 'T', 'V'];
     return `<h3>Diện tích theo số thanh, mm²</h3>` + tbl(['Ø', ...Array.from({ length: 10 }, (_, k) => k + 1), 'kg/m'], D.map(d => ['Ø' + d, ...Array.from({ length: 10 }, (_, k) => f((k + 1) * area(d), 0)), f(area(d) * 0.00785, 3)]))
       + `<h3>Diện tích theo bước thép, mm²/m</h3>` + tbl(['Bước, mm', ...D.slice(0, 8).map(d => 'Ø' + d)], sp.map(s => [s, ...D.slice(0, 8).map(d => f(1000 / s * area(d), 0))]))
       + `<div class="tabs"><div><h3>Bê tông, MPa</h3>${tbl(['Cấp', 'Rb', 'Rbt', 'Rb,n', 'Rbt,n', 'Eb'], CO.map(k => { const c = KC.CONC[k]; return [k, f(c.Rb), f(c.Rbt), f(c.Rbn), f(c.Rbtn), f(c.Eb)]; }))}</div>
-      <div><h3>Cốt thép, MPa</h3>${tbl(['Nhóm', 'Rs', 'Rsc', 'Rsw', 'ξR', 'αR'], ST.map(k => { const s = KC.STEEL[k], x = KC.xiR(s.Rs); return [k, s.Rs, s.Rsc, s.Rsw, f(x, 3), f(x * (1 - x / 2), 3)]; }))}<p class="lead">Rsc của CB500-V lấy 400 MPa (tải ngắn hạn), dùng thống nhất trong mọi mục.</p></div></div>`;
+      <div><h3>Cốt thép, MPa</h3>${tbl(['Nhóm', 'Rs', 'Rsc', 'Rsw', 'ξR', 'αR'], ST.map(k => { const s = KC.STEEL[k], x = KC.xiR(s.Rs); return [k, s.Rs, s.Rsc, s.Rsw, f(x, 3), f(x * (1 - x / 2), 3)]; }))}<p class="lead">Rsc của CB500-V lấy 400 MPa (tải ngắn hạn), dùng thống nhất trong mọi mục.</p></div></div>
+      <div class="tabs"><div><h3>Hoạt tải tiêu chuẩn, kN/m² (TCVN 2737:2023, Bảng 4)</h3>${tbl(['Hạng', 'Phòng', 'qk'], LIVE.map(r => [r[0], `<span class="wrapx l">${r[1]}</span>`, r[2]]))}</div>
+      <div><h3>Hệ số độ tin cậy về tải trọng γf</h3>${tbl(['Loại tải', 'γf'], GF)}<p class="lead">Hoạt tải nhóm A, B có diện tích chịu tải A &gt; 9 m² được giảm φ₁ = 0,4 + 0,6/√(A/9); nhóm C, D với A &gt; 36 m²: φ₂ = 0,5 + 0,5/√(A/36). Phần dài hạn lấy 0,35.</p></div></div>
+      <h3>Thép hình cán chữ H, I (bỏ qua góc lượn)</h3>` + tbl(['h×b×tw×tf, mm', 'kg/m', 'A, cm²', 'Ix, cm⁴', 'Wx, cm³', 'ix, mm', 'Iy, cm⁴', 'iy, mm'], Object.entries(KC.PROF).map(([k, v]) => { const q = KC.iSec(...v); return [k.replace(/x/g, '×').replace('.', ','), f(q.A * 0.00785, 1), f(q.A / 100, 1), f(q.Ix / 1e4, 0), f(q.Wx / 1e3, 0), f(q.ix, 1), f(q.Iy / 1e4, 0), f(q.iy, 1)]; }))
+      + `<div class="tabs"><div><h3>Thép kết cấu, MPa</h3>${tbl(['Mác', 'Dày đến, mm', 'Ryn', 'Run'], Object.entries(KC.GRADE).flatMap(([k, v]) => v.map(q => [k, q[0], q[1], q[2]])))}</div><div><h3>Bu lông</h3>${tbl(['Cấp', 'Rbs, MPa', 'Rbt, MPa'], Object.entries(KC.BOLT).map(([k, v]) => [k, ...v]))}${tbl(['Đường kính', 'Ab, mm²', 'Abn, mm²'], Object.entries(KC.AB).map(([k, v]) => ['M' + k, ...v]))}</div></div>`;
   }
+  const PRJ = [['ten', 'Công trình'], ['hm', 'Hạng mục'], ['nt', 'Người tính'], ['nk', 'Người kiểm tra']];
   function summary() {
-    if (!S.saved.length) return `<div class="empty"><strong>Chưa có cấu kiện nào</strong><p>Ở mục Dầm, Cột, Sàn, Móng đơn hoặc Cọc, đặt tên rồi bấm “Lưu vào tổng hợp”. Bảng này chép được sang Excel.</p></div>`;
-    return `<div class="acts"><button type="button" class="pri" data-a="tsv">Chép bảng sang Excel</button></div>` + tbl(['Tên', 'Loại', 'Kết quả', 'Hệ số', 'Kết luận', ''], S.saved.map((r, k) => [esc(r.name), esc(MODS.find(m => m.id === r.m)?.t || ''), `<span style="white-space:normal">${esc(r.sum)}</span>`, pct(r.ratio), `<span class="${r.ok ? '' : 'no'}">${r.ok ? 'Đạt' : 'Không đạt'}</span>`, `<button type="button" data-open="${k}">Mở</button> <button type="button" class="x" data-rm="${k}" aria-label="Xoá ${esc(r.name)}">✕</button>`]));
+    const head = `<fieldset class="prj"><legend>Thông tin công trình</legend><div class="grid">${PRJ.map(([k, l]) => `<label for="prj-${k}">${l}<div class="in"><input id="prj-${k}" data-prj="${k}" maxlength="120" value="${esc(S.prj[k] || '')}"></div></label>`).join('')}</div></fieldset>`;
+    const io = `<button type="button" data-a="backup">Sao lưu ra tệp</button><label class="btn">Nạp tệp sao lưu<input type="file" id="restore" accept=".json,application/json"></label>`;
+    if (!S.saved.length) return `${head}<div class="empty"><strong>Chưa có cấu kiện nào</strong><p>Ở mỗi mục tính, đặt tên cấu kiện rồi bấm “Lưu vào tổng hợp”. Từ đây xuất được thuyết minh Word cho cả hồ sơ.</p></div><div class="acts" style="margin-top:22px">${io}</div>`;
+    const bad = S.saved.filter(r => !r.ok).length;
+    return `${head}<h3>${S.saved.length} cấu kiện, ${bad ? `<span class="no">${bad} không đạt</span>` : 'tất cả đạt'}</h3>` + tbl(['Tên', 'Loại', 'Kết quả', 'Hệ số', 'Kết luận', ''], S.saved.map((r, k) => [esc(r.name), esc(MODS.find(m => m.id === r.m)?.t || ''), `<span class="wrapx">${esc(r.sum)}</span>`, pct(r.ratio), `<span class="${r.ok ? '' : 'no'}">${r.ok ? 'Đạt' : 'Không đạt'}</span>`, `<button type="button" data-open="${k}">Mở</button> <button type="button" class="x" data-rm="${k}" aria-label="Xoá ${esc(r.name)}">✕</button>`]))
+      + `<div class="acts"><button type="button" class="pri" data-a="wordall">Tải thuyết minh Word</button>${self === top ? '<button type="button" data-a="printall">In cả hồ sơ</button>' : ''}<button type="button" data-a="tsv">Chép bảng sang Excel</button>${io}</div>`;
   }
+
+  /* ---------- xuất hồ sơ ---------- */
+  const VARS = { conc2: '#c5c3bb', conc: '#ecebe6', ink: '#17150f', zone: '#ffc800', bad: '#c4210f', mute: '#5d5a51', field: '#fff', y: '#ffc800' };
+  const flat = h => h.replace(/var\(--(\w+)\)/g, (_, k) => VARS[k] || '#17150f');
+  // Một cấu kiện → {h, body, svgs}
+  function part(m, s, name) {
+    const { i, bad } = read(m, s); if (bad.length) return null; const R = m.calc(i);
+    const ck = R.checks.length ? `<table class="r"><tr><th>Điều kiện</th><th>Chi tiết</th><th>Hệ số</th><th>Kết quả</th></tr>${R.checks.map(c => `<tr><td>${esc(c.name)}</td><td>${c.detail}</td><td>${pct(c.ratio)}</td><td>${c.ok ? 'Đạt' : '<b>Không đạt</b>'}</td></tr>`).join('')}</table>` : '';
+    const svgs = m.draw && Object.keys(R.out).length ? (m.draw(i, R).match(/<svg[\s\S]*?<\/svg>/g) || []).map(flat) : [];
+    return { R, svgs, h: name ? `${name}: ${m.h.toLowerCase()}` : m.h, pre: `<p><b>Số liệu.</b> ${inputs(m, s).map(esc).join('; ')}.</p>`, post: `${steps(R)}${ck ? '<h4>Kiểm tra</h4>' + ck : ''}${R.info ? '' : `<p><b>Kết luận: ${R.ok ? 'Đạt' : 'Không đạt'}, hệ số sử dụng lớn nhất ${pct(R.ratio)}.</b></p>`}${R.warns.map(w => `<p class="note">Lưu ý: ${w}</p>`).join('')}` };
+  }
+  const DOCCSS = 'body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.35}h1{font-size:17pt;text-align:center}h2{font-size:14pt;margin:18pt 0 6pt}h4{font-size:12pt;margin:10pt 0 3pt}h4 span{font-weight:400;font-style:italic;margin-left:8pt}p{margin:2pt 0}.note{font-size:11pt;font-style:italic}table{border-collapse:collapse}td,th{border:0.75pt solid #555;padding:3pt 6pt;font-size:11pt;text-align:left}';
+  const cover = () => `<h1>THUYẾT MINH TÍNH TOÁN KẾT CẤU</h1><table class="r">${PRJ.map(([k, l]) => `<tr><td>${l}</td><td>${esc(S.prj[k] || '')}</td></tr>`).join('')}<tr><td>Ngày lập</td><td>${new Date().toLocaleDateString('vi-VN')}</td></tr></table>`;
+  async function png(svg) {
+    const [, w, h] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), z = 2.2, im = new Image();
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" width="${w * z}" height="${h * z}"`).replace('>', '><style>text{font:500 13px Arial,sans-serif;fill:#17150f}.m{fill:#5d5a51}</style>'));
+    await im.decode(); const c = document.createElement('canvas'); c.width = w * z; c.height = h * z; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); return { b: c.toDataURL('image/png').split(',')[1], w: Math.min(+w, 620), h: h * Math.min(1, 620 / w) };
+  }
+  // Tệp Word dạng MHTML: ảnh nằm trong tệp, mở được bằng Word
+  async function mht(parts, title) {
+    const imgs = []; let b = title;
+    for (const p of parts) { b += `<h2>${esc(p.h)}</h2>${p.pre}`; for (const v of p.svgs) { try { const q = await png(v); imgs.push(q.b); b += `<p><img src="img${imgs.length}.png" width="${Math.round(q.w)}" height="${Math.round(q.h)}"></p>`; } catch (e) { console.warn(e); } } b += p.post; }
+    const B = '----=_KC', b64 = t => { const u = new TextEncoder().encode(t); let s = ''; for (let k = 0; k < u.length; k += 8192) s += String.fromCharCode(...u.subarray(k, k + 8192)); return btoa(s); }, wrap = t => t.replace(/(.{76})/g, '$1\r\n');
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Thuyết minh</title><style>@page{size:21cm 29.7cm;margin:2cm 2cm 2cm 2.5cm}${DOCCSS}</style></head><body>${b}</body></html>`;
+    return [`MIME-Version: 1.0`, `Content-Type: multipart/related; boundary="${B}"; type="text/html"`, '', `--${B}`, 'Content-Type: text/html; charset="utf-8"', 'Content-Transfer-Encoding: base64', 'Content-Location: file:///C:/kc/doc.htm', '', wrap(b64(html)), ...imgs.flatMap((q, k) => ['', `--${B}`, 'Content-Type: image/png', 'Content-Transfer-Encoding: base64', `Content-Location: file:///C:/kc/img${k + 1}.png`, '', wrap(q)]), '', `--${B}--`, ''].join('\r\n');
+  }
+  async function saveFile(name, data, type) {
+    try {
+      const d = window.claude?.use ? await window.claude.use('downloads') : null;
+      if (d) { await d.save({ filename: name, data }); return toast(`Đã tạo ${name}`); }
+    } catch (e) { console.warn(e); return toast('Tệp chưa được lưu'); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(`Đã tải ${name}`);
+  }
+  const slug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'thuyet-minh';
+  const allParts = () => S.saved.map(r => { const m = MODS.find(q => q.id === r.m); return m && part(m, { ...defs(m), ...r.v }, r.name); }).filter(Boolean);
 
   /* ---------- thao tác ---------- */
   let tm; function toast(t, undo) {
@@ -192,6 +305,27 @@
       copy(T, `<h2>${cur.h}</h2><p>${printIn()}</p>${steps(R)}<h3>Kiểm tra</h3><p>${ck.map(esc).join('<br>')}</p><p><b>${v}</b></p>${R.warns.map(w => `<p>Lưu ý: ${w}</p>`).join('')}`);
     },
     print() { print(); },
+    async word() { const p = part(cur, S.v[cur.id], $('#mname')?.value.trim()); if (p) await saveFile(slug($('#mname')?.value.trim() || cur.t) + '.doc', await mht([p], S.prj.ten ? cover() : ''), 'application/msword'); },
+    async wordall() { await saveFile(slug(S.prj.ten || 'thuyet-minh') + '.doc', await mht(allParts(), cover()), 'application/msword'); },
+    printall() { const d = document.createElement('div'); d.id = 'pall'; d.innerHTML = cover() + allParts().map(p => `<h2>${esc(p.h)}</h2>${p.pre}<div class="draw">${p.svgs.join('')}</div>${p.post}`).join(''); document.body.append(d); document.body.classList.add('pall'); const end = () => { d.remove(); document.body.classList.remove('pall'); removeEventListener('afterprint', end); }; addEventListener('afterprint', end); print(); },
+    backup() { return saveFile(slug(S.prj.ten || 'ket-cau') + '.json', JSON.stringify({ app: LS, ...S }), 'application/json'); },
+    fit() {
+      const s = S.v[cur.id], o = structuredClone(s), id = cur.id, L = id === 'cot' ? DB.filter(d => d >= 14 && d <= 32).map(d => ({ d: String(d) })) : Object.entries(KC.PROF).sort((a, b) => KC.iSec(...a[1]).A - KC.iSec(...b[1]).A).map(([k]) => ({ prof: k }));
+      for (const q of L) { const { i, bad } = read(cur, { ...s, ...q }); if (bad.length) return toast('Kiểm tra số liệu trước'); if (cur.calc(i).ok) { Object.assign(s, q); save(); show(); return toast(id === 'cot' ? `Đã chọn Ø${q.d}` : `Đã chọn H ${q.prof.replace(/x/g, '×').replace('.', ',')}`, () => { S.v[id] = o; }); } }
+      toast(id === 'cot' ? 'Không có đường kính nào đạt: tăng tiết diện hoặc số thanh' : 'Không có thép hình nào trong bảng đạt');
+    },
+    frompile() {
+      const p = S.v.coc, s = S.v[cur.id], m = cur.id, o = structuredClone(s); Object.assign(s, { shape: p.shape, D: p.D, L: p.L, conc: p.conc });
+      if (m === 'lun-coc') { Object.assign(s, { top: p.top, nx: p.nx, ny: p.ny, sx: p.sx, sy: p.sy }); s.layers = p.layers.map((r, k) => [r[0], r[2], r[5], s.layers[Math.min(k, s.layers.length - 1)][3]]); } else Object.assign(s, { steel: p.steel, nb: p.nb, db: p.db, np: String(num(p.nx) * num(p.ny)) });
+      save(); show(); toast(m === 'lun-coc' ? 'Đã lấy từ mục Cọc. Hãy nhập lại mô đun E từng lớp.' : 'Đã lấy từ mục Cọc. Lớp đất cần nhập riêng K, φ, c.', () => { S.v[m] = o; });
+    },
+    tocol() {
+      const o = S.v.cot.combos, E = last.R.out.env, seen = new Set(), L = E.map(e => [e.u.N, e.u.Mx, e.u.My].map(x => vn(String(Math.round(x * 10) / 10))).join(' ')).filter(t => !seen.has(t) && seen.add(t)); S.v.cot.combos = L.join('\n'); save(); location.hash = 'cot'; toast(`Đã chuyển ${L.length} tổ hợp bất lợi`, () => { S.v.cot.combos = o; });
+    },
+    todam() {
+      const o = structuredClone(S.v.dam), E = last.R.out.env, A = (k, w) => E.reduce((m, e) => Math.max(m, Math.abs(e[w][k])), 0), r1 = x => vn(String(Math.round(x * 10) / 10)), lt = last.i.cases.reduce((q, c) => q + (c.type === 'G' || c.type === 'L' ? c.Mx : c.type === 'Q' ? 0.35 * c.Mx : 0), 0);
+      Object.assign(S.v.dam, { M: r1(A('Mx', 'u')), Q: r1(A('Q', 'u')), q: '0', Mn: r1(A('Mx', 's')), Ml: r1(Math.abs(lt)) }); save(); location.hash = 'dam'; toast('Đã chuyển M, Q lớn nhất về trị số tuyệt đối. Kiểm tra lại vị trí thớ kéo.', () => { S.v.dam = o; });
+    },
     reset() { const m = cur.id, o = S.v[m]; S.v[m] = defs(cur); save(); show(); toast('Đã về số liệu mẫu', () => { S.v[m] = o; }); },
     tobeam() { toBeam(false); }, tosup() { toBeam(true); },
     tsv() { copy([['Tên', 'Loại', 'Kết quả', 'Hệ số', 'Kết luận'], ...S.saved.map(r => [r.name, MODS.find(m => m.id === r.m)?.t, r.sum, pct(r.ratio), r.ok ? 'Đạt' : 'Không đạt'])].map(r => r.join('\t')).join('\n')); }
@@ -206,26 +340,49 @@
   }
 
   document.addEventListener('input', e => {
-    const t = e.target, s = S.v[cur.id]; if (cur.view) return;
+    const t = e.target, s = S.v[cur.id]; if (t.dataset.prj) { S.prj[t.dataset.prj] = t.value; save(); return; } if (cur.view || cur.page) return;
     if (t.dataset.f) {
       s[t.dataset.f] = t.value;
       if (cur.id === 'coc' && t.dataset.f === 'meth') { const p = KC.PILE[t.value]; Object.assign(s, { kb: String(p.kb), kc: String(p.kc), fs: vn(String(Math.round(p.fs * 100) / 100)), fc: vn(String(p.fc)), g0: t.value.endsWith('25') ? '1' : '1,15' }); }
-      if (t.tagName === 'SELECT' && cur.g.some(g => g[1].some(x => x.if)) || t.dataset.f === 'meth') { const id = t.id; $('#fs').innerHTML = form(); document.getElementById(id)?.focus(); }
+      if (cur.id === 'dong-dat' && (t.dataset.f === 'prov' || t.dataset.f === 'dist') && s.prov) {
+        const p = AGR.find(q => q[0] === s.prov); if (t.dataset.f === 'prov') { s.dist = p[1][0][0]; s.spec = KC.specOf ? KC.specOf(s.prov) : s.spec; } s.agR = vn(String(p[1].find(q => q[0] === s.dist)[1]));
+      }
+      if (cur.id.endsWith('thep') && t.dataset.f === 'prof' && t.value !== 'man') ['h', 'b', 'tw', 'tf'].forEach((k, j) => { s[k] = vn(String(KC.PROF[t.value][j])); });
+      if (t.tagName === 'SELECT' && cur.g.some(g => g[1].some(x => x.if)) || t.dataset.f === 'prov' || t.dataset.f === 'dist') { const id = t.id; $('#fs').innerHTML = form(); document.getElementById(id)?.focus(); }
     } else if (t.dataset.t) s[t.dataset.t][+t.dataset.r][+t.dataset.c] = t.value; else return;
     save(); schedule();
   });
-  let tk; const schedule = () => { clearTimeout(tk); tk = setTimeout(calc, cur.id === 'cot' ? 160 : 40); };
+  let tk; const schedule = () => { clearTimeout(tk); tk = setTimeout(calc, cur.id === 'cot' || cur.id === 'vach' ? 160 : 40); };
+  // Dán khối ô từ Excel vào bảng nhập
+  document.addEventListener('paste', e => {
+    const t = e.target, d = t.dataset || {}; if (!d.t || cur.view || cur.page) return; const raw = e.clipboardData?.getData('text/plain') || '', rows = raw.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t')); if (rows.length < 2 && rows[0].length < 2) return;
+    e.preventDefault(); const m = cur.id, x = cur.g.flatMap(g => g[1]).find(q => q.id === d.t), T = S.v[m][d.t], o = structuredClone(T), r0 = +d.r, c0 = +d.c;
+    rows.slice(0, (x.max || 30) - r0).forEach((r, k) => { if (!T[r0 + k]) T.push([...T[T.length - 1]]); r.forEach((v, j) => { const c = x.cols[c0 + j]; if (!c) return; v = v.trim(); if (Array.isArray(c[2])) { const q = c[2].find(p => p[0].toLowerCase() === v.toLowerCase() || p[1].toLowerCase() === v.toLowerCase()); if (q) T[r0 + k][c0 + j] = q[0]; } else T[r0 + k][c0 + j] = v; }); });
+    $('#fs').innerHTML = form(); save(); calc(); toast(`Đã dán ${rows.length} dòng`, () => { S.v[m][d.t] = o; });
+  });
+  document.addEventListener('change', async e => {
+    if (e.target.id !== 'restore') return; const F = e.target.files[0]; if (!F) return; const o = S;
+    try { const d = JSON.parse(await F.text()); if (!d || typeof d.v !== 'object' || !Array.isArray(d.saved)) throw 0; load(d); save(); show(); toast(`Đã nạp ${S.saved.length} cấu kiện`, () => { S = o; }); } catch { toast('Tệp không đúng định dạng sao lưu của trang này'); }
+  });
   document.addEventListener('submit', e => e.preventDefault());
   document.addEventListener('click', e => {
     const b = e.target.closest('button,[data-row],#mini'); if (!b) return; const d = b.dataset, s = S.v[cur.id];
     if (b.id === 'mini') { e.preventDefault(); $('#out').scrollIntoView(); }
-    else if (d.a) ACT[d.a]();
+    else if (d.a) { const h = ACT[d.a]; if (h) h(); }
+    else if (d.opt) { const [k, q] = d.opt.split(','), o = structuredClone(s); Object.assign(s, { n1: k, d1: q, n2: '0' }); save(); show(); toast(`Đã chọn ${k}Ø${q}`, () => { S.v.dam = o; }); }
     else if (d.row != null) { selCombo = +d.row; calc(); }
     else if (d.add) { const x = cur.g.flatMap(g => g[1]).find(q => q.id === d.add), T = s[d.add]; if (T.length < (x.max || 30)) T.push([...T[T.length - 1]]); $('#fs').innerHTML = form(); save(); calc(); }
     else if (d.del) { const m = cur.id, k = d.del, o = structuredClone(s[k]); s[k].splice(+d.r, 1); $('#fs').innerHTML = form(); save(); calc(); toast('Đã xoá dòng', () => { S.v[m][k] = o; }); }
     else if (d.open != null) { const r = S.saved[+d.open]; S.v[r.m] = { ...S.v[r.m], ...structuredClone(r.v) }; save(); location.hash = r.m; setTimeout(() => { const q = $('#mname'); if (q) q.value = r.name; }, 60); }
     else if (d.rm != null) { const o = [...S.saved]; S.saved.splice(+d.rm, 1); save(); show(); toast('Đã xoá', () => { S.saved = o; }); }
   });
+  // Cầu nối cho mục Bản vẽ
+  const API = {
+    toast, esc, num, copy, tbl, word: async (name, html) => saveFile(slug(name) + '.doc', await mht([], html), 'application/msword'),
+    fields: () => MODS.filter(m => m.g).map(m => ({ id: m.id, t: m.t, fs: m.g.flatMap(g => g[1]).filter(x => !x.op && !x.table && !x.area && (x.u === 'mm' || x.u === 'm')) })).filter(m => m.fs.length),
+    set(id, v, go, msg) { const o = structuredClone(S.v[id]); Object.assign(S.v[id], v); save(); if (go) location.hash = id; toast(msg || 'Đã đưa số liệu sang mục tính', () => { S.v[id] = o; }); },
+    run(id, v) { const m = MODS.find(q => q.id === id), s = { ...defs(m), ...v }, { i, bad } = read(m, s); return bad.length ? { bad, s } : { R: m.calc(i), i, s }; }
+  };
   const route = () => { const h = location.hash.slice(1), m = MODS.find(x => x.id === h); if (h && !m) return; cur = m || MODS[0]; show(); };
   addEventListener('hashchange', route);
   const boot = d => { let o = d && d.v ? d : null; if (!o) try { o = JSON.parse(localStorage.getItem(LS)); } catch { } load(o); route(); if (!$('#main').innerHTML) show(); };

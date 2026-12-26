@@ -116,7 +116,7 @@ test('Móng đơn: mô men cánh móng lệch tâm so với tích phân số', (
   for (let k = 0; k < 1e4; k++) { const t = 0.95 * (k + .5) / 1e4; M += 2.2 * (p0 + d - 2 * d * t / 2.2) * (0.95 - t) * 0.95 / 1e4; } near(r.out.sl.M, M, 1e-6);
 });
 
-const PL = { meth: 'b25', shape: 'ci', D: 800, L: 20, top: 2, conc: 'B25', steel: 'CB400-V', nb: 12, db: 20, phi: 1, gcb: 0.85, g0: 1, gn: 1, gk: 1, kb: 120, kc: 6, fs: 10 / 3, fc: 1, N: 4000, Mx: 300, My: 200, nx: 2, ny: 2, sx: 2.4, sy: 2.4, ed: 0.8, wp: 'no',
+const PL = { meth: 'b25', shape: 'ci', D: 800, L: 20, top: 2, conc: 'B25', steel: 'CB400-V', nb: 12, db: 20, phi: 1, gcb: 0.85, g0: 1, gn: 1, gk: 1, kb: 120, kc: 6, fs: 10 / 3, fc: 1, N: 4000, Mx: 300, My: 200, nx: 2, ny: 2, sx: 2.4, sy: 2.4, ed: 0.8, wp: 'no', cap: 'no', nv: 1.15,
   layers: [{ name: 'Sét', type: 'c', t: 12, N: 8, cu: 0, g: 9 }, { name: 'Cát', type: 's', t: 20, N: 30, cu: 0, g: 10 }] };
 test('Cọc SPT và phân phối tải nhóm cọc: tính tay', () => {
   const r = K.pile(PL), u = Math.PI * 0.8; near(r.out.Ru, 120 * 30 * u * 0.2 + u * (50 * 10 + 100 * 10), 1e-9);
@@ -124,8 +124,8 @@ test('Cọc SPT và phân phối tải nhóm cọc: tính tay', () => {
 });
 
 test('Gió: k(ze), ze và tổng lực', () => {
-  near(K.kz(10, 'B'), 1.0, 5e-3); assert.equal(K.zeOf(5, 20, 30), 20); assert.equal(K.zeOf(5, 50, 30), 30); assert.equal(K.zeOf(25, 50, 30), 50); assert.equal(K.zeOf(25, 90, 20), 25);
-  const r = K.wind({ zone: 'II', terr: 'B', b: 20, h1: 4, ht: 3.3, n: 5, T1: 0.6, mat: 'rc', gf: 0, cd: 0.8, ch: 0.5 }); // H ≤ b → ze = H
+  near(K.kz(10, 'B'), 1.0, 5e-3); assert.equal(K.zeOf(5, 20, 30), 20); assert.equal(K.zeOf(25, 50, 30), 30); assert.equal(K.zeOf(35, 50, 30), 50); assert.equal(K.zeOf(25, 90, 20), 25);
+  const r = K.wind({ zone: 'II', terr: 'B', b: 20, h1: 4, ht: 3.3, n: 5, T1: 0.6, mat: 'rc', gf: 0, cd: 0.8, ch: 0.5, d: 20, aero: 'man', V50: 0 }); // H ≤ b → ze = H
   const H = 17.2; near(r.out.V, 0.852 * 0.95 * K.kz(H, 'B') * 1.3 * 0.85 * 20 * (H - 2), 1e-9);
 });
 test('Neo cốt thép: B25, CB400-V, Ø20', () => { const r = K.anchor({ d: 20, conc: 'B25', steel: 'CB400-V', pct: 50 }); near(r.L0, 350 * 20 / (4 * 2.625), 1e-9); near(r.lapT, 1.2 * r.L0, 1e-9); });

@@ -1,0 +1,25 @@
+// Kiểm thử đọc DXF, chuyển mã chữ và nhận dạng bản vẽ
+const test = require('node:test'), assert = require('node:assert'); require('../js/engine.js');
+const C = require('../js/dxf.js'), D = require('../js/detect.js'), d = (...a) => a.join('\r\n') + '\r\n', near = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) <= t, `${a} khác ${b}`);
+const ent = (...a) => C.read(d(0, 'SECTION', 2, 'ENTITIES', ...a, 0, 'ENDSEC', 0, 'EOF')).pages[0];
+
+test('DXF: cung bulge nửa đường tròn', () => { const s = ent(0, 'LWPOLYLINE', 8, 0, 90, 2, 70, 0, 10, 0, 20, 0, 42, 1, 10, 10, 20, 0).groups[0].subs[0]; let L = 0; for (let k = 2; k < s.length; k += 2) { near(Math.hypot(s[k] - 5, s[k + 1]), 5, 1e-9); L += Math.hypot(s[k] - s[k - 2], s[k + 1] - s[k - 1]); } assert.ok(s[Math.floor(s.length / 4) * 2 + 1] < 0, 'bulge dương đi ngược chiều kim đồng hồ'); near(L, 5 * Math.PI, 0.05); });
+test('DXF: khối lồng nhau, xoay, tỉ lệ, mảng', () => {
+  const t = d(0, 'SECTION', 2, 'BLOCKS', 0, 'BLOCK', 2, 'A', 10, 1, 20, 0, 0, 'LINE', 8, 0, 10, 1, 20, 0, 11, 2, 21, 0, 0, 'ENDBLK', 0, 'BLOCK', 2, 'B', 10, 0, 20, 0, 0, 'INSERT', 8, 0, 2, 'A', 10, 5, 20, 0, 0, 'ENDBLK', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES', 0, 'INSERT', 8, 'L1', 2, 'B', 10, 100, 20, 0, 41, 2, 42, 2, 50, 90, 70, 2, 44, 10, 0, 'ENDSEC', 0, 'EOF');
+  const g = C.read(t).pages[0].groups; assert.equal(g.length, 1); assert.equal(g[0].layer, 'L1'); assert.equal(g[0].subs.length, 2); g[0].subs[0].forEach((v, k) => near(v, [100, 10, 100, 12][k])); g[0].subs[1].forEach((v, k) => near(v, [100, 20, 100, 22][k]));
+});
+test('DXF: chữ, ký hiệu, định dạng MTEXT', () => { assert.equal(C.special('3%%c20 \\U+0110%%p0.000'), '3Ø20 Đ±0.000'); assert.equal(C.mtext('{\\fArial|b0|i0;\\H2.5x;D\\H0.7x;\\S1/2;}\\P300x600'), 'D1/2\n300x600'); const p = ent(0, 'MTEXT', 8, 0, 10, 0, 20, 100, 40, 10, 71, 1, 1, 'A\\PB'); near(p.texts[0].y, 90); near(p.texts[1].y, 90 - 16.2); });
+test('DXF: kích thước, đơn vị, thực thể chưa hỗ trợ', () => { const t = C.read(d(0, 'SECTION', 2, 'HEADER', 9, '$INSUNITS', 70, 6, 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES', 0, 'DIMENSION', 8, 0, 70, 32, 10, 0, 20, 5, 11, 3, 21, 5, 13, 0, 23, 0, 14, 6, 24, 0, 42, 6, 0, 'REGION', 8, 0, 0, 'ENDSEC', 0, 'EOF')); assert.equal(t.unit, 1000); assert.equal(t.pages[0].dims[0].v, 6); assert.equal(t.pages[0].skip.REGION, 1); });
+test('DXF: báo lỗi rõ khi không phải DXF hoặc là bản nhị phân', () => { assert.throws(() => C.read('xin chào\nkhông phải\n'), /DXF/); assert.throws(() => C.decode(new TextEncoder().encode('AutoCAD Binary DXF\r\n\x1a\0').buffer), /nhị phân/); });
+
+test('Chuyển mã VNI và TCVN3', () => {
+  assert.equal(D.vni('MAËT CAÉT 1-1'), 'MẶT CẮT 1-1'); assert.equal(D.vni('beâ toâng coát theùp daàm söôøn'), 'bê tông cốt thép dầm sườn'); assert.equal(D.vni('ñöôøng kính'), 'đường kính');
+  assert.equal(D.tcvn3('®­êng kÝnh thÐp dÇm'), 'đường kính thép dầm'); assert.equal(D.tcvn3('3Ø20'), '3Ø20'); const T = [{ s: 'dầm Ø20', font: 'x' }, { s: 'à', font: 'x' }]; D.recode(T); assert.equal(T[0].s, 'dầm Ø20');
+});
+const S = C.read(C.sample()).pages[0], g = []; for (const q of S.groups) for (const s of q.subs) for (let k = 0; k + 3 < s.length; k += 2) g.push(s[k], s[k + 1], s[k + 2], s[k + 3]); const R = D.scan(S.texts, S.dots, { segs: g });
+test('Nhận dạng tiết diện dầm và cột trên bản vẽ mẫu', () => {
+  const [a, b, c] = R.secs; assert.deepEqual([a.b, a.h, a.top, a.bot, a.stir], [250, 500, [[2, 20], [2, 18]], [[2, 18]], { d: 8, s: 100 }]); assert.deepEqual([b.top, b.bot], [[[2, 20]], [[4, 20]]]); assert.deepEqual([c.kind, c.b, c.h, c.nx, c.ny, c.total, c.d], ['cot', 400, 400, 4, 4, 12, 20]); near(a.k, 1 / 6, 1e-3);
+  assert.deepEqual(R.axes.map(x => `${x.n}=${x.v}`), ['1–2=6000', '2–3=6000', '3–4=6000', 'A–B=5400', 'B–C=3000']); assert.equal(R.slabs[0].h, 120); assert.deepEqual(R.cover, { 'dầm': 25, 'cột': 25, 'sàn': 15 });
+});
+test('Soát ghi chú: tìm đủ 5 lỗi cài sẵn, không báo thừa', () => { const m = R.notes.map(n => n.msg); assert.equal(m.length, 5, m.join('\n')); for (const k of [/Rbt của B25 ghi 1,2/, /2737:1995/, /D2 ghi nhiều/, /18200/, /Thống kê thép số 3.*Ø10/]) assert.ok(m.some(x => k.test(x)), String(k)); });
+test('Soát giữa các tờ', () => { const x = D.cross([{ page: 1, r: { axes: [{ n: 'A–B', v: 8000 }], mats: [], names: [] } }, { page: 2, r: { axes: [{ n: 'A–B', v: 8500 }], mats: [], names: [{ name: 'D1', b: 200, h: 400 }] } }, { page: 3, r: { axes: [], mats: [], names: [{ name: 'D1', b: 200, h: 500 }] } }]); assert.equal(x.length, 2); });

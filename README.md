@@ -1,33 +1,50 @@
 # Tính kết cấu TCVN
 
-Trang web tính kết cấu bê tông cốt thép, nền móng và tải gió theo tiêu chuẩn Việt Nam. Mở `index.html` bằng trình duyệt là dùng được, không cần cài đặt hay máy chủ.
+Trang web tính kết cấu bê tông cốt thép, nền móng, kết cấu thép, tải trọng và soát bản vẽ theo tiêu chuẩn Việt Nam. Mở `index.html` bằng trình duyệt là dùng được, không cần cài đặt hay máy chủ. Số liệu và bản vẽ chỉ nằm trên máy người dùng.
 
-| Mục | Nội dung | Tiêu chuẩn |
-|---|---|---|
-| Dầm | Uốn (chữ nhật, chữ T, cốt kép), cắt, vết nứt, độ võng | TCVN 5574:2018 |
-| Cột | Nén lệch tâm xiên, nhiều tổ hợp, uốn dọc, biểu đồ N–M | TCVN 5574:2018 |
-| Sàn | Bản kê 4 cạnh, bản dầm, nứt, võng | TCVN 5574:2018 |
-| Móng đơn | R nền, áp lực, lún cộng lớp, chọc thủng, uốn, cắt | TCVN 9362:2012, 5574:2018 |
-| Cọc | Sức chịu tải theo SPT và vật liệu, tải lên từng cọc | TCVN 10304:2014, 2025 |
-| Dầm liên tục | Biểu đồ bao M, Q; chuyển thẳng sang mục Dầm | Phương pháp chuyển vị |
-| Gió | Lực gió theo tầng | TCVN 2737:2023 |
-| Neo, nối; Tra bảng; Tổng hợp | Chiều dài neo nối, diện tích thép, danh sách cấu kiện | TCVN 5574:2018 |
+| Nhóm | Mục | Nội dung | Tiêu chuẩn |
+|---|---|---|---|
+| Bê tông | Dầm | Uốn (chữ nhật, chữ T, cốt kép), cắt, vết nứt, độ võng, gợi ý phương án thép | TCVN 5574:2018 |
+| | Cột | Chữ nhật và tròn, nén lệch tâm xiên, nhiều tổ hợp, uốn dọc, biểu đồ N–M | TCVN 5574:2018 |
+| | Sàn | Bản kê 4 cạnh, bản dầm, nứt, võng | TCVN 5574:2018 |
+| | Vách | Nén uốn, cắt, vùng biên, cấu tạo kháng chấn | TCVN 5574:2018, 9386 |
+| | Dầm liên tục | Biểu đồ bao M, Q; chuyển sang mục Dầm | Phương pháp chuyển vị |
+| | Neo, nối thép | Chiều dài neo, nối | TCVN 5574:2018 |
+| Nền móng | Móng đơn | R nền, áp lực, lún cộng lớp, chọc thủng, uốn, cắt | TCVN 9362:2012, 5574:2018 |
+| | Cọc | Sức chịu tải theo SPT và vật liệu, tải lên từng cọc, tính đài | TCVN 10304:2014, 2025 |
+| | Lún móng cọc | Khối móng quy ước, lún xuyên, nén đàn hồi thân cọc | TCVN 10304 |
+| | Cọc chịu tải ngang | Dầm trên nền đàn hồi, áp lực lên đất, bền thân cọc | TCVN 10304, Phụ lục A |
+| Kết cấu thép | Dầm, cột, liên kết | Bền, ổn định tổng thể và cục bộ, võng; bu lông, mặt bích, đường hàn | TCVN 5575:2024 |
+| Tải trọng | Gió, động đất, tổ hợp | Lực theo tầng; phổ thiết kế; tự lập tổ hợp cơ bản và động đất | TCVN 2737:2023, 9386 |
+| Bản vẽ | Xem, đo, soát | Mở PDF, DXF, PNG, JPG; xem phần dưới | |
+| Hồ sơ | Tổng hợp, tra bảng | Danh sách cấu kiện, xuất Word, in, sao lưu | |
+
+## Mục Bản vẽ
+
+- Phóng, dời, bật tắt lớp, tìm chữ (gõ không dấu cũng được), đo dài và đo diện tích có bắt điểm. Tỉ lệ tự nhận từ chuỗi kích thước, từ b × h của mặt cắt hoặc dòng "TL 1/…"; chỉnh lại được theo một kích thước đã biết.
+- Nhận tiết diện dầm, cột từ mặt cắt (b, h, thép trên, thép dưới, đai), tính ngay khả năng chịu lực và cấu tạo, đưa số liệu sang mục tính.
+- Soát ghi chú: cường độ vật liệu so với TCVN, tiêu chuẩn cũ, chuỗi kích thước cộng sai, nhịp trục lệch giữa các tờ, thép mặt cắt lệch mặt đứng, bảng thống kê thép (chiều dài, trọng lượng), tỉ lệ ghi sai. Xuất biên bản Word.
+- Chữ mã VNI và TCVN3 (.Vn) được chuyển sang Unicode.
+- Chưa đọc thẳng DWG: lưu sang DXF bằng lệnh SAVEAS. PDF có chữ đã chuyển thành nét hoặc bản quét thì chỉ xem và đo được.
+- Phần nhận dạng có thể sót hoặc nhầm, người soát phải xem lại từng mục.
 
 ## Mã nguồn
 
-- `js/engine.js`: lõi tính toán, không phụ thuộc giao diện
-- `js/draw.js`: hình vẽ SVG
-- `js/app.js`: ô nhập, thuyết minh, lưu trữ (localStorage)
+- `js/engine*.js`: lõi tính toán, không phụ thuộc giao diện
+- `js/dxf.js`, `js/pdfgeom.js`, `js/detect.js`: đọc DXF, lấy nét và chữ từ PDF, nhận dạng và soát
+- `js/viewer.js`: khung xem bản vẽ; `js/draw.js`: hình SVG; `js/app.js`: ô nhập, thuyết minh, lưu trữ
+- `js/data-ag.js`: gia tốc nền theo địa danh
+- `vendor/pdfjs/`: pdf.js 3.11.174 của Mozilla, giấy phép Apache-2.0
 - `tests/`: kiểm thử bằng lời giải độc lập, chạy `npm test`
 
 ## Giả thiết cần biết
 
-- Cột tính theo mô hình biến dạng phi tuyến; độ lệch tâm ngẫu nhiên xét ở cả hai phương (thiên về an toàn).
+- Cột và vách tính theo mô hình biến dạng phi tuyến; độ lệch tâm ngẫu nhiên của cột xét ở cả hai phương (thiên về an toàn).
 - Rsc của CB500-V lấy 400 MPa.
 - Mô men bản kê 4 cạnh theo phương pháp Marcus, trùng các bảng tra thông dụng. Độ võng bản hai phương là gần đúng.
-- Gió hút lấy k(ze = H) cho cả mặt khuất gió (thiên về an toàn).
 - R nền áp dụng cho nhà không tầng hầm.
-- **Cần đối chiếu:** hệ số SPT của TCVN 10304:2025 (Bảng D.1, γk) lấy từ tài liệu thứ cấp và AIJ; công thức đơn giản của Gf khi T1 > 1 s (Phụ lục E, TCVN 2737:2023).
-- Chưa có: kháng chấn TCVN 9386, kết cấu thép TCVN 5575, lún móng cọc, cọc chịu tải ngang.
+- Động đất dùng phương pháp tĩnh lực ngang tương đương, chỉ cho nhà đều đặn theo mặt đứng.
+- **Cần đối chiếu với bản tiêu chuẩn chính thức:** kết cấu thép viết theo SP 16.13330.2017, là cơ sở biên soạn TCVN 5575:2024; hệ số SPT của TCVN 10304:2025 lấy từ dự thảo; phổ và gia tốc nền của TCVN 9386 lấy từ dự thảo bản mới và Phụ lục H bản 2012; công thức đơn giản của Gf khi T1 > 1 s (TCVN 2737:2023, Phụ lục E).
+- Chưa có: khung không gian, sàn phẳng ứng lực trước, móng băng và bè, tường chắn, chiều dày mặt bích thép và lực nhổ thêm.
 
 Kết quả chỉ hỗ trợ tính toán; kỹ sư chủ trì kiểm tra và chịu trách nhiệm.

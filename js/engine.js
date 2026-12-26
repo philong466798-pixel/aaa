@@ -37,7 +37,7 @@
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   // Dấu phẩy thập phân, khoảng trắng hẹp phân cách nghìn (tránh nhầm với dấu chấm thập phân)
   const f = (x, n = 2) => Number.isFinite(x)
-    ? x.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: n }).replace(/\./g, '\u202f') : '∞';
+    ? x.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: n }).replace(/\./g, '\u202f').replace(/^-0$/, '0') : '∞';
   const s_ = (a, b) => `<i>${a}</i><sub>${b}</sub>`;
   function interp(x, xs, ys) {
     if (x <= xs[0]) return ys[0];
@@ -273,7 +273,7 @@
 
   /* ================= CỘT ================= */
   // Mô hình biến dạng phi tuyến, biểu đồ bê tông hai đoạn thẳng: 8.1.2.7, 6.1.4
-  function colSection({ b, h, Rb, Rs, Rsc, bars }) {
+  function colSection({ b, h, Rb, Rs, Rsc, bars, circ }) {
     const NS = 120;
     // th: góc pháp tuyến trục trung hoà so với trục y; cn: chiều cao vùng nén (mm)
     return function (th, cn) {
@@ -291,7 +291,7 @@
       for (let j = 0; j < NS; j++) {
         const d = (j + 0.5) * dv, v = vmax - d, e = eTop - k * d, sg = Rb * Math.min(1, e / 0.0015);
         let len, xm, ym;
-        if (sx < 1e-9) { len = b; xm = 0; ym = v; }
+        if (sx < 1e-9) { len = circ ? 2 * Math.sqrt(Math.max(0, h * h / 4 - v * v)) : b; xm = 0; ym = v; }
         else if (cy < 1e-9) { len = h; ym = 0; xm = v; }
         else { // dây cung x*sx + y*cy = v cắt chữ nhật
           const xa = Math.max(-b / 2, (v - h / 2 * cy) / sx), xb = Math.min(b / 2, (v + h / 2 * cy) / sx);
@@ -329,19 +329,20 @@
     for (let k = 1; k < ny - 1; k++) { const y = -Y + 2 * Y * k / (ny - 1); P.push({ x: X, y, A, d }, { x: -X, y, A, d }); }
     return P;
   }
+  // i.sec 'C': cột tròn đường kính b, nb thanh rải đều; mô men hai phương được tổng hợp
   function column(i) {
-    const R = new Report(), c = CONC[i.conc], st = STEEL[i.steel], { b, h } = i;
+    const R = new Report(), c = CONC[i.conc], st = STEEL[i.steel], circ = i.sec === 'C', b = i.b, h = circ ? i.b : i.h, Ac = circ ? PI * b * b / 4 : b * h;
     const Rb = i.gb * c.Rb, a = i.c + i.dsw + i.d / 2;
     if (b / 2 <= a || h / 2 <= a) { R.warn('Lớp bảo vệ quá lớn so với tiết diện.'); R.check('Kích thước hình học', 9.99, 'không hợp lệ'); return R; }
-    const bars = colBars(b, h, a, i.nx, i.ny, i.d), As = bars.reduce((s, p) => s + p.A, 0);
-    const sec = colSection({ b, h, Rb, Rs: st.Rs, Rsc: st.Rsc, bars });
-    const H = Math.hypot(b, h);
+    const bars = circ ? Array.from({ length: i.nb }, (_, k) => ({ x: (b / 2 - a) * Math.sin(2 * PI * k / i.nb), y: (b / 2 - a) * Math.cos(2 * PI * k / i.nb), A: area(i.d), d: i.d })) : colBars(b, h, a, i.nx, i.ny, i.d), As = bars.reduce((s, p) => s + p.A, 0);
+    const sec = colSection({ b, h, Rb, Rs: st.Rs, Rsc: st.Rsc, bars, circ });
+    const H = circ ? b : Math.hypot(b, h), combos = circ ? i.combos.map(q => ({ ...q, Mx: Math.hypot(q.Mx, q.My), My: 0 })) : i.combos;
     const L = i.L * 1000;
     // phương y: uốn theo cạnh h do Mx; phương x: uốn theo cạnh b do My
     const dir = [
-      { k: 'x', hh: h, l0: i.psx * L, I: b * h ** 3 / 12, Is: bars.reduce((s, p) => s + p.A * p.y * p.y, 0) },
-      { k: 'y', hh: b, l0: i.psy * L, I: h * b ** 3 / 12, Is: bars.reduce((s, p) => s + p.A * p.x * p.x, 0) }
-    ].map(o => ({ ...o, lam: o.l0 / (o.hh / Math.sqrt(12)), ea: Math.max(L / 600, o.hh / 30, 10) }));
+      { k: 'x', hh: h, l0: i.psx * L, I: circ ? PI * b ** 4 / 64 : b * h ** 3 / 12, Is: bars.reduce((s, p) => s + p.A * p.y * p.y, 0) },
+      circ ? null : { k: 'y', hh: b, l0: i.psy * L, I: h * b ** 3 / 12, Is: bars.reduce((s, p) => s + p.A * p.x * p.x, 0) }
+    ].filter(Boolean).map(o => ({ ...o, lam: o.l0 / (circ ? b / 4 : o.hh / Math.sqrt(12)), ea: Math.max(L / 600, o.hh / 30, 10) }));
     const phiL = clamp(1 + i.kl, 1, 2);
     const one = (cb, idx) => {
       const N = cb.N * 1e3, o = { ...cb, idx, d: [] };
@@ -354,18 +355,18 @@
         o.d.push({ e0, de, kb, D, Ncr, eta }); return N * e0 * eta;
       });
       if (Md.some(m => !Number.isFinite(m))) return { ...o, Md, util: 9.99, buckle: true };
-      const r = colRay(sec, H, N, Md[0], Md[1]);
+      const r = colRay(sec, H, N, Md[0], Md[1] || 0);
       return { ...o, Md, util: r.util, cap: r };
     };
-    const res = i.combos.map(one);
+    const res = combos.map(one);
     let g = res[0]; for (const r of res) if (r.util > g.util) g = r;
     const v = i.sel != null && res[i.sel] ? res[i.sel] : g;
-    const mu = As / (b * h);
+    const mu = As / Ac;
     R.h('Số liệu tiết diện', 'TCVN 5574:2018, Bảng 7, 13')
       .f(`${s_('R', 'b')} = ${f(i.gb)} × ${f(c.Rb)} = ${f(Rb, 3)} MPa; ${s_('R', 's')} = ${st.Rs}, ${s_('R', 'sc')} = ${st.Rsc} MPa`)
       .f(`${bars.length}Ø${i.d}: ${s_('A', 's,tot')} = ${f(As, 0)} mm², <i>μ</i> = ${f(mu * 100)} %; <i>a</i> = ${f(a, 1)} mm`)
       .h('Độ mảnh và uốn dọc', '8.1.2.4.2');
-    dir.forEach((q, j) => R.f(`Phương ${j ? 'x (cạnh b)' : 'y (cạnh h)'}: ${s_('l', '0')} = ${f(q.l0, 0)} mm, <i>λ</i> = ${f(q.lam, 1)}${q.lam <= 14 ? ' ≤ 14, bỏ qua uốn dọc' : ''}; ${s_('e', 'a')} = max(<i>L</i>/600; <i>h</i>/30; 10) = ${f(q.ea, 1)} mm`));
+    dir.forEach((q, j) => R.f(`${circ ? 'Cột tròn' : `Phương ${j ? 'x (cạnh b)' : 'y (cạnh h)'}`}: ${s_('l', '0')} = ${f(q.l0, 0)} mm, <i>λ</i> = ${f(q.lam, 1)}${q.lam <= 14 ? ' ≤ 14, bỏ qua uốn dọc' : ''}; ${s_('e', 'a')} = max(<i>L</i>/600; <i>h</i>/30; 10) = ${f(q.ea, 1)} mm`));
     R.h(`Tổ hợp ${v.idx + 1}${v === g ? ' (nguy hiểm nhất)' : ''}: N = ${f(v.N, 1)} kN, Mx = ${f(v.Mx, 1)}, My = ${f(v.My, 1)} kNm`, '8.1.2.4');
     v.d.forEach((q, j) => {
       if (v.N <= 0) return;
@@ -379,14 +380,14 @@
       .f(`Điểm giới hạn cùng độ lệch tâm: ${s_('N', 'u')} = ${f(v.cap.N / 1e3, 0)} kN, ${s_('M', 'ux')} = ${f(v.cap.Mx / 1e6, 1)} kNm, ${s_('M', 'uy')} = ${f(v.cap.My / 1e6, 1)} kNm`)
       .f(`Hệ số sử dụng = <b>${f(v.util, 3)}</b>`);
     R.check('Nén lệch tâm xiên', g.util, `tổ hợp ${g.idx + 1} trong ${res.length}`);
-    const lamMax = Math.max(dir[0].lam, dir[1].lam);
+    const lamMax = Math.max(...dir.map(q => q.lam));
     R.check('Độ mảnh', lamMax / 120, `λ = ${f(lamMax, 1)} ≤ 120`);
     // Hàm lượng tối thiểu mỗi phía: 0,1 % (λ ≤ 17) đến 0,25 % (λ ≥ 87), 10.3.3.1
     const m0 = interp(lamMax, [17, 87], [0.001, 0.0025]);
-    const sideMin = Math.min(i.nx * area(i.d) / (b * (h - a)), i.ny * area(i.d) / (h * (b - a)));
+    const sideMin = circ ? mu / 2 : Math.min(i.nx * area(i.d) / (b * (h - a)), i.ny * area(i.d) / (h * (b - a)));
     R.h('Cấu tạo', '10.3.3, 10.3.4').f(`Hàm lượng mỗi phía nhỏ nhất ${f(sideMin * 100, 3)} % ≥ ${f(m0 * 100, 3)} %`);
     R.check('Hàm lượng tối thiểu', m0 / sideMin, `${f(sideMin * 100)} % ≥ ${f(m0 * 100)} % mỗi phía`);
-    const smax = Math.min(15 * i.d, 500), gapX = (b - 2 * a) / (i.nx - 1), gapY = (h - 2 * a) / (i.ny - 1);
+    const smax = Math.min(15 * i.d, 500), gapX = circ ? PI * (b - 2 * a) / i.nb : (b - 2 * a) / (i.nx - 1), gapY = circ ? gapX : (h - 2 * a) / (i.ny - 1);
     R.f(`Bước đai ≤ min(15<i>d</i>; 500) = ${f(smax)} mm; khoảng cách trục thanh ${f(gapX, 0)} và ${f(gapY, 0)} mm ≤ 400 mm; hở ≥ max(50; <i>d</i>)`);
     R.check('Bước cốt đai', i.s / smax, `s = ${f(i.s)} / ${f(smax)} mm`);
     R.check('Khoảng cách thanh lớn nhất', Math.max(gapX, gapY) / 400, `${f(Math.max(gapX, gapY), 0)} / 400 mm`);
@@ -395,8 +396,8 @@
     if (mu > 0.03) R.warn('Hàm lượng thép trên 3 %: bước đai phải ≤ 10d và ≤ 300 mm, khó thi công chỗ nối.');
     // đường cong N-M theo hướng của tổ hợp đang xem
     if (!v.buckle) {
-      const Mt = Math.hypot(v.Md[0], v.Md[1]) || 1, ux = v.Md[0] / Mt, uy = v.Md[1] / Mt;
-      const N0 = Rb * b * h / 2, M0 = N0 * (ux * h + uy * b) / 4;
+      const My = v.Md[1] || 0, Mt = Math.hypot(v.Md[0], My) || 1, ux = v.Md[0] / Mt, uy = My / Mt;
+      const N0 = Rb * Ac / 2, M0 = N0 * (ux * h + uy * b) / 4;
       R.out.curve = []; for (let t = -88; t <= 89.9; t += 3.5) {
         const T = Math.tan(t * PI / 180), q = colRay(sec, H, T * N0, ux * M0, uy * M0);
         R.out.curve.push([q.M / 1e6, q.N / 1e3]);
@@ -572,17 +573,47 @@
   }
 
   /* ================= CỌC ================= */
-  // kb: hệ số mũi × N (cát); kc: hệ số mũi × cu (sét); fs: hệ số thân × N; fc: hệ số thân × cu
+  // kb: hệ số mũi × N (đất rời); kc: hệ số mũi × cu (đất dính); fs, fc: hệ số thân; qmax, fsm, fcm: giới hạn trên (kPa)
+  // up: số lần d phía trên mũi dùng lấy N trung bình. Bản 2025: Bảng cường độ đất theo SPT (Phụ lục SPT)
   const PILE = {
     'd14': { t: 'Đóng/ép – bản 2014', kb: 300, kc: 9, fs: 10 / 3, fc: 1, qmax: 0, ncap: 50, up: 4, chart: true },
     'b14': { t: 'Khoan nhồi – bản 2014', kb: 150, kc: 6, fs: 10 / 3, fc: 1, qmax: 0, ncap: 50, up: 4 },
-    'd25': { t: 'Đóng/ép – bản 2025', kb: 300, kc: 6, fs: 2, fc: 0.8, qmax: 18000, ncap: 100, up: 4 },
-    'b25': { t: 'Khoan nhồi – bản 2025', kb: 120, kc: 6, fs: 10 / 3, fc: 1, qmax: 7500, ncap: 100, up: 1 }
+    'd25': { t: 'Đóng/ép – bản 2025', kb: 300, kc: 6, fs: 2, fc: 0.8, qmax: 18000, fsm: 100, fcm: 100, ncap: 100, up: 4 },
+    'b25': { t: 'Khoan nhồi – bản 2025', kb: 120, kc: 6, fs: 3.3, fc: 1, qmax: 7500, fsm: 165, fcm: 100, ncap: 100, up: 1 },
+    'p25': { t: 'Khoan thả – bản 2025', kb: 150, kc: 6, fs: 2.5, fc: 1, qmax: 9000, fsm: 125, fcm: 125, ncap: 100, up: 1 },
+    'e25': { t: 'Đào thả – bản 2025', kb: 150, kc: 6, fs: 1.5, fc: 0.4, qmax: 9000, fsm: 75, fcm: 50, ncap: 100, up: 1 }
   };
   const logInt = (x, x1, y1, x2, y2) => x <= x1 ? y1 : x >= x2 ? y2 : y1 + (y2 - y1) * Math.log(x / x1) / Math.log(x2 / x1);
+  // Đài cọc: chọc thủng bởi cột (8.1.6), cắt và uốn tại mép cột (8.1.2, 8.1.3). pts: phản lực cọc; w: phần trọng lượng đài, cọc
+  function pileCap(R, i, pts, w, d, Bx, By) {
+    const c = CONC[i.cconc], st = STEEL[i.csteel], h0 = i.hd - i.ad, Rbt = i.gb * c.Rbt, Rb = i.gb * c.Rb, lx = i.cx / 1000, ly = i.cy / 1000, H = h0 / 1000;
+    const P = pts.map(p => ({ ...p, q: p.P - w })), out = P.filter(p => Math.abs(p.x) > (lx + H) / 2 + 1e-9 || Math.abs(p.y) > (ly + H) / 2 + 1e-9), F = out.reduce((s, p) => s + Math.max(0, p.q), 0);
+    const u = 2 * (i.cx + i.cy + 2 * h0), Fu = Rbt * u * h0 / 1e3;
+    R.h('Đài cọc: chọc thủng bởi cột', 'TCVN 5574:2018, 8.1.6')
+      .f(`${s_('h', '0')} = ${f(i.hd)} − ${f(i.ad)} = ${f(h0)} mm; <i>u</i> = 2(${f(i.cx)} + ${f(i.cy)} + 2×${f(h0)}) = ${f(u)} mm`)
+      .f(`<i>F</i> = tổng phản lực ${out.length} cọc ngoài chu vi tính toán = <b>${f(F, 0)} kN</b>; ${s_('F', 'b,ult')} = ${s_('R', 'bt')}<i>u</i>${s_('h', '0')} = <b>${f(Fu, 0)} kN</b>`);
+    R.check('Chọc thủng đài', F / Fu, `F = ${f(F, 0)} / ${f(Fu, 0)} kN`);
+    const dir = [['x', lx, By, i.dcx, i.scx, h0], ['y', ly, Bx, i.dcy, i.scy, h0 - i.dcx]].map(([k, col, W, dd, ss, h1]) => {
+      const side = g => P.filter(p => g * p[k] > col / 2 + 1e-9), S = [1, -1].map(g => { const L = side(g); return { M: L.reduce((s, p) => s + Math.max(0, p.q) * (Math.abs(p[k]) - col / 2), 0), Q: L.reduce((s, p) => s + Math.max(0, p.q), 0), c: L.length ? Math.min(...L.map(p => Math.abs(p[k]))) - d / 2 - col / 2 : 0 }; });
+      const M = Math.max(S[0].M, S[1].M), Q = Math.max(S[0].Q, S[1].Q), c0 = Math.max(S[0].c, S[1].c) * 1000;
+      const D = flexDesign({ M: M * 1e6, b: W * 1000, h0: h1, a2: i.ad, Rb, Rs: st.Rs, Rsc: st.Rsc }), Ar = Math.max(D.As + D.As2, 0.001 * W * 1000 * h1), Ap = W * 1000 / ss * area(dd);
+      const Qb = c0 > 0 ? clamp(1.5 * Rbt * W * 1000 * h1 * h1 / c0, 0.5 * Rbt * W * 1000 * h1, 2.5 * Rbt * W * 1000 * h1) / 1e3 : Infinity;
+      return { k, M, Q, c0, Ar, Ap, Qb, dd, ss, As: D.As };
+    });
+    R.h('Đài cọc: uốn và cắt tại mép cột', '8.1.2, 8.1.3, 10.3.3');
+    for (const q of dir) {
+      if (q.M <= 0) { R.n(`Phương ${q.k}: không có cọc ngoài mép cột, đặt thép cấu tạo.`); continue; }
+      R.f(`Phương ${q.k}: <i>M</i> = Σ${s_('P', 'i')}${s_('r', 'i')} = <b>${f(q.M, 1)} kNm</b> → ${s_('A', 's')} = ${f(q.As, 0)} mm², cấu tạo 0,1 % → cần ${f(q.Ar, 0)} mm²; chọn Ø${q.dd}a${f(q.ss)} = ${f(q.Ap, 0)} mm²`)
+        .f(`Phương ${q.k}: <i>Q</i> = ${f(q.Q, 0)} kN, <i>c</i> = ${f(q.c0, 0)} mm${q.c0 > 0 ? ` → ${s_('Q', 'b')} = ${f(q.Qb, 0)} kN` : ': hàng cọc nằm sát cột, không có mặt nghiêng nguy hiểm'}`);
+      R.check(`Thép đài phương ${q.k}`, q.Ar / q.Ap, `cần ${f(q.Ar, 0)} / có ${f(q.Ap, 0)} mm²`);
+      if (q.c0 > 0) R.check(`Cắt đài phương ${q.k}`, q.Q / q.Qb, `Q = ${f(q.Q, 0)} / ${f(q.Qb, 0)} kN`);
+    }
+    if (H < d) R.warn('Đài cọc nên cao hơn đường kính cọc và đủ ngàm cọc.');
+    R.out.cap = { F, Fu, u, h0, dir, lx, ly };
+  }
   function pile(i) {
     const R = new Report(), P = PILE[i.meth], c = CONC[i.conc], st = STEEL[i.steel], d = i.D / 1000;
-    const Ab = i.shape === 'sq' ? d * d : PI * d * d / 4, u = i.shape === 'sq' ? 4 * d : PI * d;
+    const n25 = i.meth.endsWith('25'), Ab = i.shape === 'sq' ? d * d : PI * d * d / 4, u = i.shape === 'sq' ? 4 * d : PI * d;
     const z1 = i.top, z2 = i.top + i.L, zt = [], tot = i.layers.reduce((s, y) => s + y.t, 0);
     let z = 0, sv = 0, Rs = 0; const rows = [];
     for (const y of i.layers) {
@@ -596,8 +627,8 @@
             const ap = logInt(cu / Math.max(s, 1e-6), 0.35, 1, 0.8, 0.5), fl = logInt(i.L / d, 50, 1, 120, 0.7);
             k *= ap * fl; note = `α<sub>p</sub> = ${f(ap)}, f<sub>L</sub> = ${f(fl)}`;
           }
-          ff = k * (P.chart || i.meth === 'b14' ? cu : Math.min(cu, 100));
-        } else ff = i.fs * Math.min(y.N, 50);
+          ff = Math.min(k * cu, P.fcm || Infinity);
+        } else ff = n25 ? Math.min(i.fs * y.N, P.fsm) : i.fs * Math.min(y.N, 50);
         rows.push({ ...y, p, q, L, cu, ff, F: u * ff * L, note }); Rs += u * ff * L;
       }
       zt.push({ a, b, y, cu }); sv += y.g * y.t; z = b;
@@ -610,16 +641,18 @@
     const Np = Math.min(sL ? sN / sL : tip.y.N, P.ncap), cuT = tip.cu;
     let qb = tip.y.type === 'c' ? i.kc * cuT : i.kb * Np; if (P.qmax) qb = Math.min(qb, P.qmax);
     const Rb = qb * Ab, Ru = Rb + Rs;
-    const Rd = i.g0 / i.gn * Ru / i.gk;
-    R.h('Sức chịu tải theo đất nền từ kết quả SPT', i.meth.endsWith('14') ? 'TCVN 10304:2014, Phụ lục G.3.2' : 'TCVN 10304:2025, Phụ lục D')
+    // bản 2025: Rd = γR·Ru, γR = 2/3 (TTGH phá hoại, tải tính toán) và 1/3 (TTGH sử dụng, tải tiêu chuẩn)
+    const Rd = n25 ? 2 / 3 * Ru / i.gn : i.g0 / i.gn * Ru / i.gk;
+    R.h('Sức chịu tải theo đất nền từ kết quả SPT', n25 ? 'TCVN 10304:2025, phụ lục SPT' : 'TCVN 10304:2014, Phụ lục G.3.2')
       .f(`${s_('A', 'b')} = ${f(Ab, 4)} m²; <i>u</i> = ${f(u, 3)} m; cọc từ −${f(z1)} m đến −${f(z2)} m`);
     for (const r of rows) R.f(`${r.name} (${f(r.L)} m): <i>N</i> = ${f(r.N)}${r.type === 'c' ? `, ${s_('c', 'u')} = ${f(r.cu, 1)} kPa` : ''}${r.note ? ', ' + r.note : ''} → <i>f</i> = ${f(r.ff, 1)} kPa; <i>u</i>·<i>f</i>·<i>l</i> = ${f(r.F, 1)} kN`);
     R.f(`Mũi cọc trong lớp ${tip.y.name}: ${tip.y.type === 'c' ? `${s_('q', 'b')} = ${f(i.kc)}${s_('c', 'u')}` : `${s_('N', 'p')} = ${f(Np, 1)}, ${s_('q', 'b')} = ${f(i.kb)}${s_('N', 'p')}`} = ${f(qb, 0)} kPa${P.qmax ? ` (≤ ${f(P.qmax)})` : ''}`)
       .f(`${s_('R', 'c,u')} = ${f(Rb, 1)} + ${f(Rs, 1)} = <b>${f(Ru, 1)} kN</b>`)
-      .f(`${s_('R', 'c,d')} = (${s_('γ', '0')}/${s_('γ', 'n')})·${s_('R', 'c,u')}/${s_('γ', 'k')} = (${f(i.g0)}/${f(i.gn)}) × ${f(Ru, 1)}/${f(i.gk)} = <b>${f(Rd, 1)} kN</b>`);
-    if (i.meth.endsWith('25')) R.warn('Hệ số theo TCVN 10304:2025 trong mục này lấy từ tài liệu thứ cấp và AIJ; đối chiếu Bảng D.1 và γk của bản chính thức trước khi phát hành.');
+      .f(n25 ? `${s_('R', 'd')} = ${s_('γ', 'R')}·${s_('R', 'u')}/${s_('γ', 'n')}: phá hoại (2/3) = 2/3 × ${f(Ru, 1)}/${f(i.gn)} = <b>${f(Rd, 1)} kN</b> so với tải tính toán; sử dụng (1/3) = <b>${f(Ru / 3, 1)} kN</b> so với tải tiêu chuẩn`
+        : `${s_('R', 'c,d')} = (${s_('γ', '0')}/${s_('γ', 'n')})·${s_('R', 'c,u')}/${s_('γ', 'k')} = (${f(i.g0)}/${f(i.gn)}) × ${f(Ru, 1)}/${f(i.gk)} = <b>${f(Rd, 1)} kN</b>`);
+    if (n25) R.warn('Hệ số bản 2025 lấy theo dự thảo TCVN 10304 (phụ lục SPT); đối chiếu bản ban hành trước khi phát hành hồ sơ.');
     const np = i.nx * i.ny, gkn = np >= 21 ? 1.4 : np >= 11 ? 1.55 : np >= 6 ? 1.65 : 1.75;
-    if (i.meth.endsWith('14') && i.gk < gkn - 1e-9) R.warn(`Móng ${np} cọc theo bản 2014 cần γk = ${f(gkn)}, đang nhập ${f(i.gk)}.`);
+    if (!n25 && i.gk < gkn - 1e-9) R.warn(`Móng ${np} cọc theo bản 2014 cần γk = ${f(gkn)}, đang nhập ${f(i.gk)}.`);
     if (P.chart) R.n('αp và fL nội suy theo biểu đồ G.2 (0,35 → 0,8 và 50 → 120).');
     const As = i.nb * area(i.db), Rm = i.phi * (i.gcb * c.Rb * Ab * 1e3 + st.Rsc * As / 1e3);
     R.h('Sức chịu tải theo vật liệu', 'TCVN 5574:2018, 8.1.2.4; TCVN 10304, 7.1.9')
@@ -637,9 +670,11 @@
       .f(`<i>P</i> = <i>N</i>/<i>n</i> ± ${s_('M', 'y')}<i>x</i>/Σ<i>x</i>² ± ${s_('M', 'x')}<i>y</i>/Σ<i>y</i>²: ${s_('P', 'max')} = <b>${f(Pmax, 1)} kN</b>; ${s_('P', 'min')} = ${f(Pmin, 1)} kN`);
     if ((nx === 1 && i.My) || (ny === 1 && i.Mx)) R.warn('Chỉ có một hàng cọc theo phương có mô men: mô men phải do giằng móng hoặc cọc chịu uốn.');
     if (Math.min(nx > 1 ? i.sx : 99, ny > 1 ? i.sy : 99) < 3 * d - 1e-9) R.warn('Khoảng cách cọc nhỏ hơn 3d.');
-    R.check('Cọc theo đất nền', Pmax / Rd, `Pmax = ${f(Pmax, 0)} / Rc,d = ${f(Rd, 0)} kN`);
+    R.check(n25 ? 'Cọc theo đất nền, phá hoại' : 'Cọc theo đất nền', Pmax / Rd, `Pmax = ${f(Pmax, 0)} / Rc,d = ${f(Rd, 0)} kN`);
+    if (n25) R.check('Cọc theo đất nền, sử dụng', Pmax / i.nv / (Ru / 3), `Pmax,tc = ${f(Pmax / i.nv, 0)} / Ru/3 = ${f(Ru / 3, 0)} kN (hệ số vượt tải ${f(i.nv)})`);
     R.check('Cọc theo vật liệu', Pmax / Rm, `Pmax = ${f(Pmax, 0)} / ${f(Rm, 0)} kN`);
     R.check('Cọc không chịu nhổ', Pmin >= 0 ? 0 : 9.99, `Pmin = ${f(Pmin, 0)} kN ≥ 0`);
+    if (i.cap !== 'no') pileCap(R, i, pts, Wc / n + Wp, d, Bx, By);
     Object.assign(R.out, { Ru, Rb, Rs, Rd, Rm, pts, Pmax, Pmin, zt, z1, z2, Np, qb, Bx, By, rows });
     R.sum = [`Rc,d = ${f(Rd, 0)} kN`, `Pmax = ${f(Pmax, 0)} kN`, `${n} cọc ${i.shape === 'sq' ? '□' : 'Ø'}${i.D}, L = ${f(i.L)} m`];
     return R;
@@ -727,34 +762,55 @@
   }
 
   /* ================= GIÓ ================= */
-  const TERR = { A: { zg: 213.36, al: 11.5, zm: 2.13 }, B: { zg: 274.32, al: 9.5, zm: 4.57 }, C: { zg: 365.76, al: 7, zm: 9.14 } };
+  const TERR = { 
+    A: { zg: 213.36, al: 11.5, zm: 2.13, kmax: 1.99, cr: 0.15, l: 198.12, e: 1 / 8, bv: 0.80, av: 1 / 9 },
+    B: { zg: 274.32, al: 9.5, zm: 4.57, kmax: 1.97, cr: 0.20, l: 152.40, e: 1 / 5, bv: 0.65, av: 1 / 6.5 },
+    C: { zg: 365.76, al: 7, zm: 9.14, kmax: 1.98, cr: 0.30, l: 97.54, e: 1 / 3, bv: 0.45, av: 1 / 4 }
+  };
   const ZONE = { I: 65, II: 95, III: 125, IV: 155, V: 185 };
-  const kz = (ze, t) => { const o = TERR[t]; return 2.01 * (Math.max(ze, o.zm) / o.zg) ** (2 / o.al); };
+  const kz = (ze, t) => { const o = TERR[t]; return Math.min(o.kmax, 2.01 * (Math.max(ze, o.zm) / o.zg) ** (2 / o.al)); }; // (12), Bảng 8
   function zeOf(z, h, b) { // 10.2.4
     if (h <= b) return h;
-    if (h <= 2 * b) return z >= h - b ? h : b;
+    if (h <= 2 * b) return z > b ? h : b;
     return z >= h - b ? h : z <= b ? b : z;
   }
+  // Hệ số hiệu ứng giật đầy đủ, 10.2.7.3, công thức (13)–(24). h, b, d: m; T1: s; V50: m/s
+  function gustG({ h, b, d, T1, V50, terr, xi }) {
+    const o = TERR[terr], zs = Math.max(0.6 * h, o.zm), I = o.cr * (10 / zs) ** (1 / 6), n1 = 1 / T1, gQ = 3.4, gv = 3.4;
+    const sl = Math.sqrt(2 * Math.log(3600 * n1)), gR = sl + 0.577 / sl, Lz = o.l * (zs / 10) ** o.e;
+    const Q = Math.sqrt(1 / (1 + 0.63 * ((b + h) / Lz) ** 0.63)), V = o.bv * (zs / 10) ** o.av * V50, N1 = n1 * Lz / V;
+    const Rn = 7.47 * N1 / (1 + 10.3 * N1) ** (5 / 3), J = e => e < 1e-9 ? 1 : 1 / e - (1 - Math.exp(-2 * e)) / (2 * e * e);
+    const Rh = J(4.6 * n1 * h / V), Rb = J(4.6 * n1 * b / V), Rd = J(15.4 * n1 * d / V), R = Math.sqrt(Rn * Rh * Rb * (0.53 + 0.47 * Rd) / xi);
+    return { G: 0.925 * (1 + 1.7 * I * Math.sqrt(gQ * gQ * Q * Q + gR * gR * R * R)) / (1 + 1.7 * gv * I), zs, I, gR, Lz, Q, V, N1, Rn, Rh, Rb, Rd, R };
+  }
+  // Hệ số khí động ce tường nhà chữ nhật, Bảng F.4 (nội suy theo h/d)
+  const ceWall = r => ({ D: interp(r, [0.25, 1], [0.7, 0.8]), E: interp(r, [0.25, 1, 5], [0.3, 0.5, 0.7]) });
   function wind(i) {
-    const R = new Report(), W0 = ZONE[i.zone] / 100, n = i.n, H = i.h1 + (n - 1) * i.ht, W = 0.852 * W0;
-    const Gf = i.gf > 0 ? i.gf : i.T1 <= 1 ? 0.85 : 0.85 + H / (i.mat === 'rc' ? 2840 : 1010);
+    const R = new Report(), W0 = ZONE[i.zone] / 100, n = i.n, H = i.h1 + (n - 1) * i.ht, W = 0.852 * W0, xi = i.mat === 'rc' ? 0.02 : 0.01;
+    const V50 = i.V50 > 0 ? i.V50 : Math.sqrt(1.2 * ZONE[i.zone] / 0.0613);
+    const gg = i.T1 > 1 && !(i.gf > 0) ? gustG({ h: H, b: i.b, d: i.d, T1: i.T1, V50, terr: i.terr, xi }) : null;
+    const Gf = i.gf > 0 ? i.gf : gg ? gg.G : 0.85, ce = i.aero === 'man' ? { D: i.cd, E: i.ch } : ceWall(H / i.d);
     R.h('Áp lực gió cơ sở', 'TCVN 2737:2023, 10.2')
       .f(`Vùng ${i.zone}: ${s_('W', '0')} = ${f(ZONE[i.zone])} daN/m²; ${s_('W', '3s,10')} = 0,852 × ${f(W0)} = ${f(W, 4)} kN/m²`)
-      .f(`Địa hình ${i.terr}: ${s_('z', 'g')} = ${f(TERR[i.terr].zg)} m, <i>α</i> = ${f(TERR[i.terr].al)}, ${s_('z', 'min')} = ${f(TERR[i.terr].zm)} m; <i>k</i>(${s_('z', 'e')}) = 2,01(${s_('z', 'e')}/${s_('z', 'g')})<sup>2/α</sup>`)
-      .f(`<i>H</i> = ${f(H)} m, bề rộng đón gió <i>b</i> = ${f(i.b)} m; ${s_('G', 'f')} = <b>${f(Gf, 3)}</b>${i.gf > 0 ? ' (nhập tay)' : i.T1 <= 1 ? ` (${s_('T', '1')} ≤ 1 s)` : ` = 0,85 + <i>h</i>/${i.mat === 'rc' ? 2840 : 1010}`}`);
-    if (i.gf <= 0 && i.T1 > 1 && H > 150) R.warn('Nhà cao trên 150 m: không dùng công thức đơn giản cho Gf, hãy tính theo công thức đầy đủ và nhập tay.');
+      .f(`Địa hình ${i.terr}: ${s_('z', 'g')} = ${f(TERR[i.terr].zg)} m, <i>α</i> = ${f(TERR[i.terr].al)}, ${s_('z', 'min')} = ${f(TERR[i.terr].zm)} m; <i>k</i>(${s_('z', 'e')}) = 2,01(${s_('z', 'e')}/${s_('z', 'g')})<sup>2/α</sup> ≤ ${f(TERR[i.terr].kmax)}`)
+      .f(`<i>H</i> = ${f(H)} m, <i>b</i> = ${f(i.b)} m, <i>d</i> = ${f(i.d)} m; <i>H</i>/<i>d</i> = ${f(H / i.d)} → đón gió ${s_('c', 'e')} = +${f(ce.D, 3)}, khuất gió ${s_('c', 'e')} = −${f(ce.E, 3)}${i.aero === 'man' ? ' (nhập tay)' : ' (Bảng F.4)'}`)
+      .h('Hệ số hiệu ứng giật', '10.2.7');
+    if (gg) R.f(`${s_('T', '1')} = ${f(i.T1)} s > 1 s: ${s_('z', 's')} = 0,6<i>h</i> = ${f(gg.zs, 1)} m; <i>I</i> = ${f(gg.I, 3)}; <i>L</i> = ${f(gg.Lz, 1)} m; <i>Q</i> = ${f(gg.Q, 3)}; ${s_('g', 'R')} = ${f(gg.gR, 3)}`)
+      .f(`${s_('V', '3s,50')} = ${f(V50, 1)} m/s; <i>V</i>(${s_('z', 's')})<sub>3600s,50</sub> = ${f(gg.V, 1)} m/s; ${s_('N', '1')} = ${f(gg.N1, 3)}; ${s_('R', 'n')} = ${f(gg.Rn, 4)}, ${s_('R', 'h')} = ${f(gg.Rh, 3)}, ${s_('R', 'b')} = ${f(gg.Rb, 3)}, ${s_('R', 'd')} = ${f(gg.Rd, 3)}; <i>ξ</i> = ${f(xi)} → <i>R</i> = ${f(gg.R, 3)}`);
+    R.f(`${s_('G', 'f')} = <b>${f(Gf, 3)}</b>${i.gf > 0 ? ' (nhập tay)' : gg ? ` theo công thức (13); công thức gần đúng Phụ lục E cho ${f(0.85 + H / (i.mat === 'rc' ? 2840 : 1010), 3)}` : ` (${s_('T', '1')} ≤ 1 s, kết cấu cứng)`}`);
+    if (gg && !(i.V50 > 0)) R.warn(`V3s,50 đang ước theo W0 (${f(V50, 1)} m/s, hệ số chuyển chu kỳ lặp 1,2). Hãy nhập trị số của địa phương theo QCVN 02.`);
     const rows = []; let V = 0, M = 0;
     const kh = kz(H, i.terr);
     R.h('Lực gió tiêu chuẩn theo tầng', `Wk = W3s,10 · k(ze) · c · Gf`);
     for (let j = 1; j <= n; j++) {
       const z = i.h1 + (j - 1) * i.ht, up = j < n ? i.ht / 2 : 0, dn = (j === 1 ? i.h1 : i.ht) / 2, ze = Math.max(zeOf(z, H, i.b), TERR[i.terr].zm), k = kz(ze, i.terr);
-      const wd = W * k * i.cd * Gf, wh = W * kh * i.ch * Gf, F = (wd + wh) * i.b * (up + dn);
+      const wd = W * k * ce.D * Gf, wh = W * kh * ce.E * Gf, F = (wd + wh) * i.b * (up + dn);
       rows.push({ j, z, ze, k, wd, wh, ht: up + dn, F }); V += F; M += F * z;
     }
-    R.n(`Gió đẩy tính theo ze từng tầng; gió hút lấy k(ze = H) = ${f(kh, 3)} cho toàn bộ mặt khuất gió (thiên về an toàn).`);
+    R.n(`Gió đẩy tính theo ze từng tầng (10.2.4); gió hút lấy k(ze = H) = ${f(kh, 3)} cho toàn bộ mặt khuất gió (thiên về an toàn).`);
     R.f(`Tổng lực ngang tiêu chuẩn <b>${f(V, 1)} kN</b>; mô men lật tại chân ${f(M, 0)} kNm`)
       .f(`Tính toán (${s_('γ', 'f')} = 2,1): <b>${f(2.1 * V, 1)} kN</b>; ${f(2.1 * M, 0)} kNm`);
-    Object.assign(R.out, { rows, V, M, Gf, H, W }); R.sum = [`Lực ngang tiêu chuẩn ${f(V, 0)} kN`, `Lực ngang tính toán ${f(2.1 * V, 0)} kN`, `Gf = ${f(Gf, 3)}`];
+    Object.assign(R.out, { rows, V, M, Gf, H, W, ce }); R.sum = [`Lực ngang tiêu chuẩn ${f(V, 0)} kN`, `Lực ngang tính toán ${f(2.1 * V, 0)} kN`, `Gf = ${f(Gf, 3)}`];
     R.info = true; return R;
   }
 
@@ -789,6 +845,6 @@
   }
 
   return { ES, CONC, STEEL, SCHEME, PILE, TERR, ZONE, area, interp, xiR, flexDesign, flexCap, shearCheck, uncracked, cracked, sls, deflLimit,
-    colSection, colRay, colBars, marcus, kCorner, soilABD, beamCase, kz, zeOf, anchor, fmt: f,
+    colSection, colRay, colBars, marcus, kCorner, soilABD, beamCase, kz, zeOf, anchor, logInt, gustG, ceWall, fmt: f, Report, s_, clamp, bisect, solve,
     beam, column, slab, footing, pile, contBeam, wind, anchorage };
 });
