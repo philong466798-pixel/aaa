@@ -201,5 +201,5 @@
     s += X.map((x, k) => l(`M${x} 38V${Y[0] - 4}`, '#cdd8ff', 1, 'stroke-dasharray="8 3 2 3"') + `<circle cx="${x}" cy="24" r="14" fill="none" stroke="#fff" stroke-width="1.5"/>` + text(x, 29, 'ABCD'[k])).join('');
     return `<svg viewBox="0 0 560 400" aria-hidden="true">${s}</svg>`;
   }
-  window.DRAW = { frame, beam, column, slab, footing, pile, cont, wind, anchorage, wall, isec, joint, lateral, settle, seismic, esc };
+  window.DRAW = { frame, beam, column, slab, footing, pile, cont, wind, anchorage, wall, isec, joint, lateral, settle, seismic, esc, kit: { svg, line, text, rect, dot, dimH, dimV } };
 })();

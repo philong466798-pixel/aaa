@@ -2,7 +2,7 @@
 
 Tạo bằng `npm run doi-chieu -- --ghi`. Lệch ≤ 2 %: OK; 2–5 %: WARNING; > 5 %: BLOCKED.
 
-**APPROVED: 83 đại lượng, 2328 bộ số liệu; 83 OK, 0 WARNING, 0 BLOCKED; 24/24 lỗi cài được phát hiện.**
+**APPROVED: 93 đại lượng, 2341 bộ số liệu; 93 OK, 0 WARNING, 0 BLOCKED; 29/29 lỗi cài được phát hiện.**
 
 ## 1. Web so với tính tay
 
@@ -91,6 +91,16 @@ Tạo bằng `npm run doi-chieu -- --ghi`. Lệch ≤ 2 %: OK; 2–5 %: WARNING;
 |  | Hệ số kéo | 0,5289 | 0,5289 | 0 % | 0 % |  | OK |
 |  | Hệ số cắt | 0,1066 | 0,1066 | 0 % | 0 % |  | OK |
 |  | Kéo và cắt | 0,5395 | 0,5395 | 0 % | 0 % |  | OK |
+| Sơ bộ nhà | Tĩnh tải sàn, kN/m² | 6,275 | 6,275 | 0 % | 0 % | 12 | OK |
+|  | D1: M gối, kNm | 232,8 | 232,4 | 0,14 % | 0,20 % |  | OK |
+|  | D1: M nhịp, kNm | 114,7 | 115 | 0,22 % | 0,29 % |  | OK |
+|  | D1: Q, kN | 148,8 | 148,6 | 0,15 % | 0,22 % |  | OK |
+|  | D2: M gối, kNm | 537,9 | 537,5 | 0,06 % | 0,21 % |  | OK |
+|  | D2: M nhịp, kNm | 358,1 | 358,3 | 0,07 % | 0,26 % |  | OK |
+|  | D2: Q, kN | 298,2 | 298 | 0,08 % | 0,21 % |  | OK |
+|  | C1: N, kN | 2 943 | 2 943 | 0,01 % | 0,03 % |  | OK |
+|  | C1: M tầng 1, kNm | 224,2 | 224,2 | 0 % | 0,19 % |  | OK |
+|  | Chuyển vị đỉnh theo L2, mm | 6,123 | 6,123 | 0 % | 0,02 % |  | OK |
 
 ## 2. Thử cài lỗi vào lõi, lệnh có phát hiện không
 
@@ -120,6 +130,11 @@ Tạo bằng `npm run doi-chieu -- --ghi`. Lệch ≤ 2 %: OK; 2–5 %: WARNING;
 | Vách | Rsc CB400-V → 300 | Hệ số nén uốn | 3,06 % | phát hiện |
 | Lún móng cọc | Hệ số lún 0,8 → 0,75 | Lún, cm | 5,68 % | phát hiện |
 | Cọc chịu tải ngang | Bề rộng quy ước 1,5d + 0,5 → 1,5d | Chuyển vị đầu cọc, mm | 56,47 % | phát hiện |
+| Sơ bộ nhà | Hoạt tải chỉ chất toàn phần | D2: M nhịp, kNm | 7,51 % | phát hiện |
+| Sơ bộ nhà | Bản truyền tải thành dải đều | C1: M tầng 1, kNm | 44,67 % | phát hiện |
+| Sơ bộ nhà | Khung không xoay thanh theo chuyển vị tầng | Chuyển vị đỉnh theo L2, mm | 97,52 % | phát hiện |
+| Sơ bộ nhà | Gió 2,1 → 1,2 | D1: M nhịp, kNm | 38,91 % | phát hiện |
+| Sơ bộ nhà | Quên phản lực dầm phụ | D2: M nhịp, kNm | 79,86 % | phát hiện |
 
 ## 3. Giả thiết của lõi so với cách tính tay khác
 

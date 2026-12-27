@@ -307,19 +307,19 @@
     };
   }
   // Tìm điểm trên mặt tương tác cùng hướng với (N, Mx, My)
-  function colRay(sec, H, N, Mx, My) {
+  function colRay(sec, H, N, Mx, My, fast) { // fast: dò thô hơn, sai số dưới 0,1 %
     Mx = Math.abs(Mx); My = Math.abs(My);
     const Md = Math.hypot(Mx, My), tgt = Math.atan2(N, Md), beta = Math.atan2(My, Mx);
     const atTheta = th => {
       const g = lc => { const r = sec(th, Math.exp(lc)); return Math.atan2(r.N, r.M) - tgt; };
       const lo = Math.log(H * 1e-4), hi = Math.log(H * 1e4);
       if (g(lo) >= -1e-9) return sec(th, H * 1e-4); // kéo đúng tâm
-      return sec(th, Math.exp(bisect(g, lo, hi, 46)));
+      return sec(th, Math.exp(bisect(g, lo, hi, fast ? 24 : 46)));
     };
     let r;
     if (beta < 1e-6) r = atTheta(0);
     else if (beta > PI / 2 - 1e-6) r = atTheta(PI / 2);
-    else r = atTheta(bisect(th => { const q = atTheta(th); return Math.atan2(q.My, q.Mx) - beta; }, 1e-6, PI / 2 - 1e-6, 30));
+    else r = atTheta(bisect(th => { const q = atTheta(th); return Math.atan2(q.My, q.Mx) - beta; }, 1e-6, PI / 2 - 1e-6, fast ? 13 : 30));
     const cap = Math.hypot(r.N, r.M), dem = Math.hypot(N, Md);
     return { ...r, util: dem / cap };
   }
@@ -355,7 +355,7 @@
         o.d.push({ e0, de, kb, D, Ncr, eta }); return N * e0 * eta;
       });
       if (Md.some(m => !Number.isFinite(m))) return { ...o, Md, util: 9.99, buckle: true };
-      const r = colRay(sec, H, N, Md[0], Md[1] || 0);
+      const r = colRay(sec, H, N, Md[0], Md[1] || 0, i.fast);
       return { ...o, Md, util: r.util, cap: r };
     };
     const res = combos.map(one);
@@ -395,7 +395,7 @@
     if (i.dsw < Math.max(6, 0.25 * i.d)) R.warn('Đường kính đai nhỏ hơn max(6 mm; 0,25d).');
     if (mu > 0.03) R.warn('Hàm lượng thép trên 3 %: bước đai phải ≤ 10d và ≤ 300 mm, khó thi công chỗ nối.');
     // đường cong N-M theo hướng của tổ hợp đang xem
-    if (!v.buckle) {
+    if (!v.buckle && !i.fast) {
       const My = v.Md[1] || 0, Mt = Math.hypot(v.Md[0], My) || 1, ux = v.Md[0] / Mt, uy = My / Mt;
       const N0 = Rb * Ac / 2, M0 = N0 * (ux * h + uy * b) / 4;
       R.out.curve = []; for (let t = -88; t <= 89.9; t += 3.5) {
@@ -846,5 +846,5 @@
 
   return { ES, CONC, STEEL, SCHEME, PILE, TERR, ZONE, area, interp, xiR, flexDesign, flexCap, shearCheck, uncracked, cracked, sls, deflLimit,
     colSection, colRay, colBars, marcus, kCorner, soilABD, beamCase, kz, zeOf, anchor, logInt, gustG, ceWall, fmt: f, Report, s_, clamp, bisect, solve,
-    beam, column, slab, footing, pile, contBeam, wind, anchorage };
+    beam, column, slab, footing, pile, contBeam, wind, anchorage, barText };
 });
