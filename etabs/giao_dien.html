@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tải trọng TCVN cho ETABS</title>
+<style>
+:root{--nen:#f4f6f8;--the:#fff;--chu:#1b2430;--mo:#5a6675;--vien:#cdd5de;--nhan:#0b5cad;--cb:#fff4d9;--loi:#b3261e}
+@media(prefers-color-scheme:dark){:root{--nen:#12171d;--the:#1b222b;--chu:#e6ebf1;--mo:#9aa7b5;--vien:#36414e;--nhan:#6db1f5;--cb:#3a3016;--loi:#ff9d94}}
+*{box-sizing:border-box}body{margin:0;background:var(--nen);color:var(--chu);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 110px}h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 4px}p{margin:4px 0 12px;color:var(--mo)}
+section{background:var(--the);border:1px solid var(--vien);border-radius:8px;padding:16px;margin-top:16px}
+.luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px;align-items:end}label{display:block;font-size:13px;color:var(--mo)}
+input,select{width:100%;font:inherit;color:var(--chu);background:var(--the);border:1px solid var(--vien);border-radius:5px;padding:6px 8px;margin-top:3px;min-height:36px}
+input[type=checkbox]{width:18px;min-height:18px;margin:0;flex:none}label.o{display:flex;gap:8px;align-items:center;min-height:36px;color:var(--chu);font-size:14px}
+button{font:inherit;border:1px solid var(--vien);border-radius:5px;background:var(--the);color:var(--chu);padding:7px 14px;cursor:pointer}
+button.chinh{background:var(--nhan);border-color:var(--nhan);color:var(--the);font-weight:600}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--nhan);outline-offset:1px}.cuon{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}
+th{font-size:12px;font-weight:600;text-align:left;color:var(--mo);padding:4px}td{padding:3px 4px}td input,td select{margin:0}
+#thanh{position:fixed;inset:auto 0 0;background:var(--the);border-top:1px solid var(--vien);padding:10px 16px}
+#thanh>div{max-width:1080px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#tt{flex:1;min-width:200px;color:var(--mo)}
+.loi{color:var(--loi)!important}#nk{white-space:pre-wrap;max-height:260px;overflow:auto;font-size:13px;margin:0}[hidden]{display:none!important}
+.thu{background:var(--cb);padding:8px 12px;border-radius:6px;color:var(--chu)}iframe{width:100%;height:70vh;border:1px solid var(--vien);border-radius:6px;background:#fff}
+</style></head><body><main>
+<h1>Tải trọng TCVN cho ETABS</h1><p>Mở mô hình trong ETABS, đọc mô hình, nhập số liệu, rồi bấm Gán vào ETABS.</p>
+<p class="thu" id="thu" hidden>Đang chạy thử trên mô hình giả lập, không đụng đến ETABS.</p>
+<section><h2>Mô hình</h2><p id="mh">Chưa đọc mô hình.</p><button id="doc">Đọc mô hình đang mở</button>
+<div class="luoi" style="margin-top:12px" id="g1"></div></section>
+<section><h2>Tĩnh tải và hoạt tải theo tầng</h2><p>Dòng trên được ưu tiên. MAI là tầng trên cùng, dấu * là mọi tầng, dùng được mẫu như T1*. Để trống hoạt tải thì lấy theo TCVN 2737:2023.</p>
+<div class="luoi" id="g2"></div><div class="cuon"><table id="tang"></table></div><button data-them="tang">Thêm dòng tầng</button>
+<h2 style="margin-top:20px">Khu vực riêng theo nhóm</h2><p>Tạo Group trong ETABS cho sàn vệ sinh, hành lang, dầm đỡ tường, rồi ghi tên nhóm ở đây.</p>
+<div class="cuon"><table id="nhom"></table></div><button data-them="nhom">Thêm nhóm</button></section>
+<section id="s-khac" hidden><h2>Mẫu tải đã có trong mô hình</h2><p>Mẫu tải chọn Bỏ qua sẽ không vào khối lượng và tổ hợp.</p><div class="cuon"><table id="khac"></table></div></section>
+<section><h2>Gió</h2><p>Hệ số khí động lấy theo Bảng F.4 cho nhà chữ nhật. Ô để 0 là tự tính.</p><div class="luoi" id="g3"></div></section>
+<section><h2>Động đất</h2><p>agR có sẵn theo địa danh cũ của TCVN 9386:2012; đối chiếu với QCVN 02 trước khi dùng cho hồ sơ.</p><div class="luoi" id="g4"></div></section>
+<section id="s-kq" hidden><h2>Kết quả</h2><p id="tep"></p><pre id="nk" aria-live="polite"></pre><iframe id="bc" title="Thuyết minh tải trọng" hidden></iframe></section>
+</main><div id="thanh"><div><button class="chinh" id="chay">Gán vào ETABS</button><button id="luu">Lưu cấu hình</button><button id="nap">Nạp cấu hình</button><input type="file" id="f" accept=".json" hidden><span id="tt" role="status"></span></div></div>
+<script>
+const MA=new URLSearchParams(location.search).get('ma')||'',$=s=>document.querySelector(s),el=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a)k in e&&k!=='list'?e[k]=a[k]:e.setAttribute(k,a[k]);e.append(...c);return e};
+const api=async(u,b)=>{let r;try{r=await fetch(u,{method:b?'POST':'GET',headers:{'X-Ma':MA},body:b?JSON.stringify(b):undefined})}catch{throw Error('Mất kết nối với chương trình. Kiểm tra cửa sổ chay.bat còn mở không.')}const d=u==='/api/bao-cao'?await r.text():await r.json();if(!r.ok)throw Error(d.loi||r.status);return d};
+const bao=(s,l)=>{$('#tt').textContent=s;$('#tt').className=l?'loi':''};
+let D,C,mau=[];
+const so=v=>{const s=String(v).trim().replace(',','.');if(s==='')return null;const x=Number(s);if(!isFinite(x))throw Error('Không phải số: '+v);return x};
+// [khoá, nhãn, kiểu: số | chữ | o | [[giá trị, tên]]]
+const F={g1:()=>[['ten_cong_trinh','Tên công trình','chu'],['cap_hau_qua','Cấp hậu quả',Object.entries(D.cap)],['vat_lieu','Vật liệu khung',[['btct','Bê tông cốt thép'],['lien_hop','Liên hợp thép, bê tông'],['thep','Thép']]],['cao_do_mat_dat','Cao độ mặt đất, m'],['luu_ban_sao','Làm trên bản sao _TCVN.EDB','o'],['chay_lai','Chạy phân tích và tự kiểm','o']],
+g2:()=>[['gan_tai_san','Tự gán tải lên sàn, dầm','o'],['phi_tang','φ cho khối lượng hoạt tải A–C',[[.8,'0,8: các tầng dùng đồng thời'],[.5,'0,5: các tầng dùng độc lập']]],['tinh_tai_co_loi','Xét tĩnh tải có lợi, γf = 0,9','o']],
+g3:()=>[['gio','Tính gió','o'],['vung_gio','Vùng áp lực gió',Object.entries(D.vung).map(([k,v])=>[k,`${k} (${v} daN/m²)`])],['dia_hinh','Dạng địa hình',[['A','A, trống trải'],['B','B, ít che chắn'],['C','C, che chắn mạnh']]],['V50','V 3 s, 50 năm, m/s'],['dang','Dạng công trình',[['nha','Nhà'],['thap','Tháp, trụ, ống, kết cấu rỗng']]],['cx','cx tổng, gió phương X'],['cy','cx tổng, gió phương Y'],['Lx','Kích thước nhà theo X, m'],['Ly','Kích thước nhà theo Y, m'],['Gf_x','Gf phương X'],['Gf_y','Gf phương Y'],['tuong_chan_mai','Tường chắn mái cao, m']],
+g4:()=>[['dong_dat','Tính động đất',[['tu_dong','Tự động theo ag'],['co','Có'],['khong','Không']]],['phuong_phap','Phương pháp',[['pho','Phổ phản ứng (mọi loại nhà)'],['tinh','Lực tĩnh ngang (nhà đều đặn)']]],['*tinh','Tỉnh, thành (địa danh cũ)',[['','Nhập tay agR'],...D.ag.map(a=>[a[0],a[0]])]],['*huyen','Quận, huyện',[['','–']]],['agR','agR, theo g'],['loai_pho','Loại phổ',[['1','Loại 1: miền Bắc đến Phú Yên, Gia Lai, Kon Tum'],['2','Loại 2: Đắk Lắk, Khánh Hòa trở vào']]],['nen','Loại nền',[['A','A, đá'],['B','B, rất chặt, cứng'],['C','C, chặt vừa'],['D','D, rời, mềm'],['E','E, lớp mềm trên nền cứng']]],['he','Hệ kết cấu',[['khung','Khung nhiều tầng, nhiều nhịp'],['khung_1_nhip','Khung nhiều tầng, một nhịp'],['khung_1_tang','Khung một tầng'],['hon_hop_khung','Hỗn hợp tương đương khung'],['hon_hop_tuong','Hỗn hợp tương đương tường'],['tuong','Tường, vách'],['tuong_kep','Tường kép'],['de_xoan','Dễ xoắn'],['con_lac_nguoc','Con lắc ngược']]],['cap_deo','Cấp dẻo',[['DCL','DCL, thấp'],['DCM','DCM, trung bình'],['DCH','DCH, cao']]],['kw','kw của hệ tường'],['q_x','q phương X'],['q_y','q phương Y'],['cao_do_ngam','Cao độ ngàm, m (trống: mặt đất)'],['deu_mat_bang','Đều đặn trong mặt bằng','o'],['deu_mat_dung','Đều đặn theo mặt đứng','o'],['dong_dat_dung','Kể động đất phương đứng','o']]};
+const chon=(ds,v)=>{const s=el('select');for(const[a,b]of ds)s.append(el('option',{value:a,textContent:b}));s.value=v??'';return s};
+const vn=v=>v==null?'':String(v).replace('.',',');
+function ve(){for(const g in F){$('#'+g).replaceChildren(...F[g]().map(([k,n,t])=>{let i;if(t==='o'){i=el('input',{type:'checkbox',id:k,checked:!!C[k]});return el('label',{className:'o'},i,n)}
+ i=Array.isArray(t)?chon(t,C[k]):el('input',{value:t==='chu'?C[k]:vn(C[k]),inputMode:t==='chu'?'text':'decimal'});i.id=k;return el('label',{},n,i)}))}
+ const ti=document.getElementById('*tinh'),hu=document.getElementById('*huyen');
+ ti.onchange=()=>{const p=D.ag.find(a=>a[0]===ti.value);hu.replaceChildren(...(p?p[1].map(h=>el('option',{value:h[1],textContent:h[0]})):[el('option',{value:'',textContent:'–'})]));if(p){$('#loai_pho').value=/Đắk Lắk|Đ[ắă]k Nông|Đắc|Khánh H|Lâm Đồng|Bình Thuận|Ninh Thuận|Đồng Nai|Bà Rịa|Bình Dương|Bình Phước|Hồ Chí Minh|Tây Ninh|Long An|Tiền Giang|Bến Tre|Trà Vinh|Vĩnh Long|Đồng Tháp|An Giang|Kiên Giang|Cần Thơ|Hậu Giang|Sóc Trăng|Bạc Liêu|Cà Mau/.test(ti.value)?'2':'1';hu.onchange()}};
+ hu.onchange=()=>{if(hu.value)$('#agR').value=vn(hu.value)};
+ bangTai('tang','Tầng');bangTai('nhom','Nhóm (Group)');veKhac()}
+function bangTai(id,dau){const t=$('#'+id),kv=Object.entries(D.khu_vuc).map(([k,v])=>[k,`${k}: ${v[0]} (${vn(v[1])})`]);if(id==='nhom')kv.unshift(['','Giữ theo tầng']);
+ t.replaceChildren(el('tr',{},...[dau,'Khu vực sử dụng','Hoạt tải, kN/m²','Hoàn thiện, kN/m²','Vách ngăn, kN/m²','Tường trên dầm, kN/m',''].map(x=>el('th',{textContent:x}))));
+ for(const r of C[id]){const n=(k,l)=>el('input',{value:vn(r[k]),'aria-label':l,inputMode:'decimal'});const tr=el('tr',{},...[el('input',{value:r[id]||'','aria-label':dau}),chon(kv,r.khu_vuc||''),n('hoat_tai','Hoạt tải'),n('hoan_thien','Hoàn thiện'),n('vach_ngan','Vách ngăn'),n('tuong_dam','Tường trên dầm'),el('button',{textContent:'Xoá',onclick:()=>tr.remove()})].map(x=>el('td',{},x)));t.append(tr)}}
+const LT=[['bo_qua','Bỏ qua'],['tinh_tai','Tĩnh tải'],['dai_han','Tạm thời dài hạn'],['hoat_tai','Hoạt tải sàn'],['ngan_han','Ngắn hạn khác (cầu trục, nhiệt)'],['gio','Gió'],['dac_biet','Đặc biệt']];
+function veKhac(){const t=$('#khac');$('#s-khac').hidden=!mau.length;t.replaceChildren(el('tr',{},...['Mẫu tải','Loại','Nhóm hoạt tải','γf (trống: tự lấy)','Cùng nguồn, không đồng thời','Đổi chiều ±'].map(x=>el('th',{textContent:x}))));
+ for(const m of mau){const r=C.tai_khac.find(x=>x.ten===m.ten)||{loai:'bo_qua'};t.append(el('tr',{},...[el('span',{textContent:`${m.ten} (${D.kieu[m.kieu]||'Other'}${m.sw?', SW '+vn(m.sw):''})`}),chon(LT,r.loai),chon([['','–'],...Object.entries(D.nhom).map(([k,v])=>[k,k+': '+v])],r.nhom||''),el('input',{value:vn(r.gf),'aria-label':'Hệ số tin cậy'}),el('input',{value:r.nguon||'','aria-label':'Nguồn'}),el('input',{type:'checkbox',checked:!!r.doi_chieu,'aria-label':'Đổi chiều'})].map(x=>el('td',{},x))))}}
+function thu(){const c={};for(const g in F)for(const[k,,t]of F[g]())if(k[0]!=='*'){const i=document.getElementById(k);c[k]=t==='o'?i.checked:t==='chu'||(Array.isArray(t)&&k!=='phi_tang')?i.value:so(i.value)??(k==='cao_do_ngam'?null:0)}
+ for(const id of['tang','nhom'])c[id]=[...$('#'+id).rows].slice(1).map(r=>{const v=[...r.querySelectorAll('input,select')].map(i=>i.value),tr=id==='nhom'?null:0;return{[id]:v[0].trim(),khu_vuc:v[1],hoat_tai:so(v[2]),hoan_thien:so(v[3])??tr,vach_ngan:so(v[4])??tr,tuong_dam:so(v[5])??tr}}).filter(r=>r[id]);
+ c.tai_khac=mau.length?[...$('#khac').rows].slice(1).map((r,j)=>{const i=r.querySelectorAll('input,select'),k={ten:mau[j].ten,loai:i[0].value};if(i[1].value)k.nhom=i[1].value;if(so(i[2].value))k.gf=so(i[2].value);if(i[3].value.trim())k.nguon=i[3].value.trim();if(i[4].checked)k.doi_chieu=true;return k}):C.tai_khac;return c}
+document.querySelectorAll('[data-them]').forEach(b=>b.onclick=()=>{const k=b.dataset.them;try{C=thu()}catch(e){return bao(e.message,1)}C[k][k==='tang'?'unshift':'push']({[k]:'',khu_vuc:k==='tang'?'B1':'',hoan_thien:k==='tang'?1.5:null});bangTai(k,k==='tang'?'Tầng':'Nhóm (Group)');$('#'+k).rows[k==='tang'?1:C[k].length].querySelector('input').focus()});
+$('#doc').onclick=async()=>{bao('Đang đọc mô hình…');try{const m=await api('/api/doc',{});C=thu();mau=m.mau_tai;C.cao_do_mat_dat=C.cao_do_mat_dat||0;const a=m.tang;$('#mh').textContent=`${m.tep||'(chưa lưu)'}: ${a.length} tầng, từ ${vn(m.base)} m đến ${vn(a[0].z)} m (${a.map(t=>t.ten).join(', ')})`;ve();bao('Đã đọc mô hình. Kiểm tra cao độ mặt đất và các mẫu tải có sẵn.')}catch(e){bao(e.message,1)}};
+$('#chay').onclick=async()=>{let c;try{c=thu();$('#chay').disabled=true;await api('/api/chay',c)}catch(e){$('#chay').disabled=false;return bao(e.message,1)}
+ $('#s-kq').hidden=false;$('#bc').hidden=true;$('#tep').textContent='';$('#s-kq').scrollIntoView();bao('Đang chạy, đừng thao tác trong ETABS…');
+ const t=setInterval(async()=>{try{const d=await api('/api/tien-do');$('#nk').textContent=d.dong.join('\n');if(!d.xong)return;clearInterval(t);$('#chay').disabled=false;if(d.loi)return bao(d.loi,1);$('#bc').srcdoc=await api('/api/bao-cao');$('#bc').hidden=false;$('#tep').textContent=d.tep?'Thuyết minh đã lưu: '+d.tep:'';const n=d.dong.filter(x=>x.startsWith('CẢNH BÁO')).length;bao(n?`Xong, có ${n} điểm cần xem lại.`:'Xong.')}catch(e){clearInterval(t);$('#chay').disabled=false;bao(e.message,1)}},700)};
+$('#luu').onclick=()=>{try{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(thu(),null,1)],{type:'application/json'})),download:'tai-trong-tcvn.json'});a.click()}catch(e){bao(e.message,1)}};
+$('#nap').onclick=()=>$('#f').click();$('#f').onchange=async e=>{try{C={...structuredClone(D.mac_dinh),...JSON.parse(await e.target.files[0].text())};ve();bao('Đã nạp cấu hình.')}catch{bao('Tệp cấu hình không đọc được.',1)}e.target.value=''};
+api('/api/danh-muc').then(d=>{D=d;C=structuredClone(d.mac_dinh);$('#thu').hidden=!d.thu;ve()}).catch(e=>bao(e.message,1));
+</script></body></html>

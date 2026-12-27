@@ -40,6 +40,10 @@ Mục nào không đạt thì trang liệt kê cách sửa (tăng thép, giảm 
 - Chưa đọc thẳng DWG: lưu sang DXF bằng lệnh SAVEAS. PDF có chữ đã chuyển thành nét hoặc bản quét thì chỉ xem và đo được.
 - Phần nhận dạng có thể sót hoặc nhầm, người soát phải xem lại từng mục.
 
+## Tool ETABS
+
+Thư mục `etabs/` là chương trình riêng, tự gán tải trọng và tổ hợp TCVN vào mô hình đang mở trong ETABS. Xem `etabs/HUONG-DAN.md`.
+
 ## Mã nguồn
 
 - `js/engine*.js`: lõi tính toán, không phụ thuộc giao diện
@@ -47,7 +51,7 @@ Mục nào không đạt thì trang liệt kê cách sửa (tăng thép, giảm 
 - `js/viewer.js`: khung xem bản vẽ; `js/draw.js`: hình SVG; `js/draw-house.js`: hình cho mục sơ bộ; `js/app.js`: ô nhập, thuyết minh, lưu trữ; `js/docx.js`: tạo tệp Word
 - `js/data-ag.js`: gia tốc nền theo địa danh
 - `vendor/pdfjs/`: pdf.js 3.11.174 của Mozilla, giấy phép Apache-2.0
-- `tests/`: kiểm thử bằng lời giải độc lập, chạy `npm test`
+- `tests/`: kiểm thử bằng lời giải độc lập, chạy `npm test`; riêng tool ETABS chạy `python -m pytest tests/test_etabs.py`
 
 ## Đối chiếu với tính tay
 
